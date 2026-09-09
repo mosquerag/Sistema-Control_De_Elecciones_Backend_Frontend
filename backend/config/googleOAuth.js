@@ -22,7 +22,7 @@ if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET) {
 }
 
 /**
- * Deriva el nombre del país a partir del "locale" que entrega Google
+ * Deriva el nombre del país a partir del "locale" que entrega Go00ogle
  * (ej. "es-DO", "en-US"). Es una aproximación basada en la configuración
  * regional de la cuenta de Google, no una verificación de ubicación real.
  * Si no se puede determinar, devuelve null (se pedirá manualmente después).
