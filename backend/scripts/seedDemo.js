@@ -1,6 +1,6 @@
 /**
  * ═══════════════════════════════════════════════════════════════════════
- * seedDemo.js — Datos de prueba para VoteSecure
+ * seedDemo.js — Datos de prueba para VoteSecure (versión con datos nuevos)
  * Ubicación sugerida: backend/scripts/seedDemo.js
  * Ejecutar con:  node scripts/seedDemo.js   (desde la carpeta backend/)
  * ═══════════════════════════════════════════════════════════════════════
@@ -20,6 +20,8 @@
  * que usa authController.js, así que el login real de la app funciona
  * sin cambios.
  */
+
+/**SCRIPS PARA INSERTAR DATOS EN LA BASE DE DATOS DE EJMPLO SE PUEDEN BORAR DEPEUS DE CUMPLAN SU FUCNION DE INSERTAR LOS DATO DE EJEMPLOS */
 
 import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
@@ -54,21 +56,21 @@ function fecha(dia, mes, anio) {
 // ═══════════════════════════════════════════════════════════════════════
 
 const PAISES = [
-  { nombre: "Colombia", cod: "57", ciudades: ["Medellín", "Cali", "Bucaramanga"] },
-  { nombre: "México", cod: "52", ciudades: ["Guadalajara", "Monterrey", "Puebla"] },
-  { nombre: "Argentina", cod: "54", ciudades: ["Córdoba", "Rosario", "Mendoza"] },
-  { nombre: "Chile", cod: "56", ciudades: ["Valparaíso", "Concepción", "Antofagasta"] },
-  { nombre: "Perú", cod: "51", ciudades: ["Arequipa", "Trujillo", "Cusco"] },
-  { nombre: "Ecuador", cod: "593", ciudades: ["Cuenca", "Guayaquil", "Loja"] },
-  { nombre: "Venezuela", cod: "58", ciudades: ["Maracaibo", "Valencia", "Barquisimeto"] },
-  { nombre: "Uruguay", cod: "598", ciudades: ["Salto", "Paysandú", "Maldonado"] },
-  { nombre: "Panamá", cod: "507", ciudades: ["Colón", "David", "La Chorrera"] },
-  { nombre: "Bolivia", cod: "591", ciudades: ["Santa Cruz", "Cochabamba", "Sucre"] },
-  { nombre: "Paraguay", cod: "595", ciudades: ["Ciudad del Este", "Encarnación", "Luque"] },
-  { nombre: "Guatemala", cod: "502", ciudades: ["Quetzaltenango", "Antigua", "Escuintla"] },
-  { nombre: "España", cod: "34", ciudades: ["Sevilla", "Valencia", "Bilbao"] },
-  { nombre: "República Dominicana", cod: "1809", ciudades: ["Santiago", "La Vega", "Puerto Plata"] },
-  { nombre: "Costa Rica", cod: "506", ciudades: ["Alajuela", "Heredia", "Cartago"] },
+  { nombre: "Colombia", cod: "57", ciudades: ["Manizales", "Pereira", "Ibagué"] },
+  { nombre: "México", cod: "52", ciudades: ["Mérida", "Toluca", "Querétaro"] },
+  { nombre: "Argentina", cod: "54", ciudades: ["Salta", "Neuquén", "Bahía Blanca"] },
+  { nombre: "Chile", cod: "56", ciudades: ["La Serena", "Temuco", "Rancagua"] },
+  { nombre: "Perú", cod: "51", ciudades: ["Piura", "Chiclayo", "Huancayo"] },
+  { nombre: "Ecuador", cod: "593", ciudades: ["Ambato", "Manta", "Riobamba"] },
+  { nombre: "Venezuela", cod: "58", ciudades: ["Mérida", "San Cristóbal", "Puerto Ordaz"] },
+  { nombre: "Uruguay", cod: "598", ciudades: ["Rivera", "Tacuarembó", "Melo"] },
+  { nombre: "Panamá", cod: "507", ciudades: ["Santiago", "Chitré", "Penonomé"] },
+  { nombre: "Bolivia", cod: "591", ciudades: ["Tarija", "Oruro", "Potosí"] },
+  { nombre: "Paraguay", cod: "595", ciudades: ["Villarrica", "Coronel Oviedo", "Pilar"] },
+  { nombre: "Guatemala", cod: "502", ciudades: ["Cobán", "Mazatenango", "Retalhuleu"] },
+  { nombre: "España", cod: "34", ciudades: ["Zaragoza", "Murcia", "Vigo"] },
+  { nombre: "República Dominicana", cod: "1809", ciudades: ["San Pedro", "Moca", "Azua"] },
+  { nombre: "Costa Rica", cod: "506", ciudades: ["Liberia", "Puntarenas", "Limón"] },
 ];
 
 const telefono = (paisIdx, n) => {
@@ -86,22 +88,22 @@ const foto = (n, genero) =>
 
 const ADMINS = [
   {
-    nombre: "Andrés Felipe Restrepo Londoño",
+    nombre: "Camilo Andrés Trujillo Restrepo",
     cedula: cedula(0),
-    fechaNacimiento: fecha(14, 3, 1985),
-    email: "andres.restrepo@votesecure.org",
-    fotoPerfil: foto(32, "men"),
-    password: "AdminUno#2026",
+    fechaNacimiento: fecha(21, 6, 1983),
+    email: "camilo.trujillo@votesecure.org",
+    fotoPerfil: foto(14, "men"),
+    password: "AdminPrimero#2026",
     pais: "Colombia",
   },
   {
-    nombre: "Gabriela Isabel Moreno Castillo",
+    nombre: "Lucía Fernanda Ríos Bermúdez",
     cedula: cedula(1),
-    fechaNacimiento: fecha(2, 9, 1979),
-    email: "gabriela.moreno@votesecure.org",
-    fotoPerfil: foto(65, "women"),
-    password: "AdminDos#2026",
-    pais: "España",
+    fechaNacimiento: fecha(8, 11, 1981),
+    email: "lucia.rios@votesecure.org",
+    fotoPerfil: foto(48, "women"),
+    password: "AdminSegundo#2026",
+    pais: "México",
   },
 ];
 
@@ -111,95 +113,95 @@ const ADMINS = [
 
 const ELECCIONES_DEF = [
   {
-    tipo: "Elección Presidencial",
-    titulo: "Elección Presidencial 2026",
-    descripcion: "Elección presidencial de prueba para el sistema VoteSecure.",
+    tipo: "Elección de Gobernación",
+    titulo: "Elección Gobernación Departamental 2026",
+    descripcion: "Elección de gobernador de prueba para el sistema VoteSecure.",
     candidatos: [
       {
-        nombre: "Lucas Ezequiel Fernández Molina",
-        pais: "Argentina",
-        partido: "Partido Progreso Nacional",
-        propuesta: "Más empleo, salud y educación gratuita",
-      },
-      {
-        nombre: "Valentina Sofía Castro Herrera",
-        pais: "Chile",
-        partido: "Movimiento Renovación Ciudadana",
-        propuesta: "Seguridad, transparencia y desarrollo económico sostenible",
-      },
-      {
-        nombre: "Ricardo Andrés Paredes Vargas",
-        pais: "Perú",
-        partido: "Alianza Popular Renovadora",
-        propuesta: "Reducir impuestos y crear empleo digno",
-      },
-      {
-        nombre: "Camila Beatriz Duarte Rojas",
-        pais: "Uruguay",
-        partido: "Frente Unidad Nacional",
-        propuesta: "Vivienda digna para todas las familias",
-      },
-    ],
-  },
-  {
-    tipo: "Elección Municipal",
-    titulo: "Elección Alcaldía Capital 2026",
-    descripcion: "Elección municipal de prueba para el sistema VoteSecure.",
-    candidatos: [
-      {
-        nombre: "Mateo Sebastián Londoño Gil",
+        nombre: "Esteban Ricardo Salazar Peña",
         pais: "Colombia",
-        partido: "Partido Cívico Independiente",
-        propuesta: "Más parques, menos tráfico, mejor movilidad",
+        partido: "Movimiento Progreso Departamental",
+        propuesta: "Más hospitales y vías rurales en mejor estado",
       },
       {
-        nombre: "Isabella Renata Fonseca Duarte",
+        nombre: "Daniela Alejandra Ferreira Núñez",
         pais: "México",
-        partido: "Movimiento Ciudadano Verde",
-        propuesta: "Recolección de basura eficiente y puntual",
+        partido: "Alianza Renovación Regional",
+        propuesta: "Educación técnica gratuita para jóvenes",
       },
       {
-        nombre: "Diego Armando Salcedo Muñoz",
-        pais: "Ecuador",
-        partido: "Unión Democrática Local",
-        propuesta: "Alumbrado público en todos los barrios",
+        nombre: "Rodrigo Manuel Cabrera Soto",
+        pais: "Chile",
+        partido: "Frente Unidad del Sur",
+        propuesta: "Reducción del desempleo juvenil",
       },
       {
-        nombre: "Fernanda Alejandra Quintero Bravo",
-        pais: "Venezuela",
-        partido: "Partido Nueva Esperanza",
-        propuesta: "Apoyo real a pequeños comerciantes locales",
+        nombre: "Milena Sofía Prado Villalba",
+        pais: "Argentina",
+        partido: "Bloque Ciudadano Federal",
+        propuesta: "Agua potable para las zonas rurales",
       },
     ],
   },
   {
-    tipo: "Elección Legislativa",
-    titulo: "Elección Consejo Legislativo 2026",
-    descripcion: "Elección legislativa de prueba para el sistema VoteSecure.",
+    tipo: "Elección de Concejo Municipal",
+    titulo: "Elección Concejo Municipal 2026",
+    descripcion: "Elección de concejo municipal de prueba para el sistema VoteSecure.",
     candidatos: [
       {
-        nombre: "Joaquín Emilio Barreto Solano",
+        nombre: "Andrés Camilo Zapata Loaiza",
+        pais: "Perú",
+        partido: "Movimiento Ciudad Nueva",
+        propuesta: "Ciclovías y transporte público limpio",
+      },
+      {
+        nombre: "Juliana Valentina Rosales Duarte",
+        pais: "Ecuador",
+        partido: "Frente Cívico Municipal",
+        propuesta: "Mercados populares renovados",
+      },
+      {
+        nombre: "Kevin Fabián Bonilla Correa",
+        pais: "Venezuela",
+        partido: "Unión Vecinal Activa",
+        propuesta: "Seguridad con policía de proximidad",
+      },
+      {
+        nombre: "Paula Andrea Salgado Miranda",
+        pais: "Uruguay",
+        partido: "Alianza Verde Urbana",
+        propuesta: "Más parques y zonas verdes en la ciudad",
+      },
+    ],
+  },
+  {
+    tipo: "Elección de Junta Comunal",
+    titulo: "Elección Junta Comunal Central 2026",
+    descripcion: "Elección de junta comunal de prueba para el sistema VoteSecure.",
+    candidatos: [
+      {
+        nombre: "Wilson Andrés Peña Botero",
         pais: "Panamá",
-        partido: "Bloque Legislativo Progresista",
-        propuesta: "Leyes claras contra la corrupción",
+        partido: "Comunidad Unida Central",
+        propuesta: "Reparación de calles y andenes comunales",
       },
       {
-        nombre: "Antonella Milagros Rueda Campos",
+        nombre: "Tatiana Marcela Ibarra Cuenca",
         pais: "Bolivia",
-        partido: "Coalición Reforma Social",
-        propuesta: "Más inversión en salud pública",
+        partido: "Frente Vecinos Activos",
+        propuesta: "Comedores comunitarios para adultos mayores",
       },
       {
-        nombre: "Tomás Gabriel Escalante Vidal",
+        nombre: "Cristian David Rueda Palacios",
         pais: "Paraguay",
-        partido: "Movimiento Justicia y Trabajo",
-        propuesta: "Pensiones dignas para adultos mayores",
+        partido: "Movimiento Barrio Digno",
+        propuesta: "Alumbrado LED en todo el barrio",
       },
       {
-        nombre: "Daniela Constanza Bermúdez León",
+        nombre: "Ángela Vanessa Solís Aranda",
         pais: "Guatemala",
-        partido: "Frente Cívico Renovador",
-        propuesta: "Educación técnica gratuita para jóvenes",
+        partido: "Unión Comunal Renace",
+        propuesta: "Talleres de reciclaje para vecinos",
       },
     ],
   },
@@ -207,9 +209,9 @@ const ELECCIONES_DEF = [
 
 // Fechas de nacimiento de los 12 candidatos (día, mes, año) — todas distintas
 const FECHAS_CANDIDATOS = [
-  [9, 11, 1980], [17, 4, 1988], [23, 6, 1975], [30, 1, 1992],
-  [5, 8, 1983], [12, 12, 1990], [28, 2, 1977], [19, 5, 1986],
-  [3, 10, 1981], [25, 7, 1994], [14, 9, 1978], [8, 3, 1989],
+  [15, 2, 1979], [22, 7, 1986], [6, 10, 1974], [11, 1, 1991],
+  [27, 5, 1982], [3, 9, 1988], [19, 12, 1976], [24, 4, 1993],
+  [8, 6, 1980], [30, 11, 1985], [13, 3, 1977], [26, 8, 1990],
 ];
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -218,25 +220,27 @@ const FECHAS_CANDIDATOS = [
 
 const NOMBRES = [
   // 30 masculinos
-  "Alejandro", "Sebastián", "Mateo", "Nicolás", "Samuel", "Emiliano", "Benjamín",
-  "Joaquín", "Martín", "Gabriel", "Santiago", "Tomás", "Bruno", "Ignacio", "Rodrigo",
-  "Julián", "Maximiliano", "Agustín", "Felipe", "Emilio", "Adrián", "Álvaro",
-  "Cristian", "Damián", "Esteban", "Fabián", "Gonzalo", "Hernán", "Iván", "Jorge",
+  "Rafael", "Emmanuel", "Leonardo", "Cristóbal", "Baltazar", "Wilfredo",
+  "Herminio", "Octavio", "Reinerio", "Aureliano", "Belisario", "Casimiro",
+  "Demetrio", "Ezequías", "Filiberto", "Gumersindo", "Hilario", "Ildefonso",
+  "Jacinto", "Landelino", "Modesto", "Nazario", "Onofre", "Pascual",
+  "Quirino", "Romualdo", "Sinforiano", "Teófilo", "Ubaldo", "Venancio",
   // 30 femeninos
-  "Valentina", "Sofía", "Isabella", "Camila", "Martina", "Emma", "Mariana",
-  "Victoria", "Renata", "Antonella", "Regina", "Ximena", "Paula", "Daniela",
-  "Fernanda", "Gabriela", "Lucía", "Natalia", "Adriana", "Carolina", "Alejandra",
-  "Beatriz", "Claudia", "Diana", "Elena", "Francisca", "Georgina", "Helena",
-  "Irene", "Julieta",
+  "Rosaura", "Esmeralda", "Leonor", "Cristina", "Balbina", "Wendolyn",
+  "Herminda", "Octavia", "Reina", "Aurelia", "Belinda", "Casandra",
+  "Deborah", "Ezequiela", "Filomena", "Gumersinda", "Hilda", "Ildara",
+  "Jacinta", "Landelina", "Modesta", "Nazaria", "Onofria", "Pascuala",
+  "Quirina", "Romualda", "Sinforosa", "Teófila", "Ubalda", "Venancia",
 ];
 
 const APELLIDOS = [
-  "García", "Rodríguez", "Martínez", "Hernández", "López", "González", "Pérez",
-  "Sánchez", "Ramírez", "Torres", "Flores", "Rivera", "Gómez", "Díaz", "Cruz",
-  "Reyes", "Morales", "Ortiz", "Gutiérrez", "Chávez", "Ramos", "Vargas", "Castro",
-  "Jiménez", "Rojas", "Mendoza", "Silva", "Vega", "Aguilar", "Campos", "Navarro",
-  "Delgado", "Herrera", "Peña", "Contreras", "Núñez", "Cabrera", "Espinoza",
-  "Bravo", "Molina",
+  "Portela", "Quiroga", "Rincón", "Sabogal", "Tapias", "Urrea", "Valbuena",
+  "Wills", "Ximénez", "Yepes", "Zabala", "Abadía", "Bernal", "Cepeda",
+  "Delgadillo", "Escamilla", "Franco", "Gaitán", "Hurtado", "Ibargüen",
+  "Jaimes", "Kuri", "Lasso", "Mancilla", "Nieva", "Orjuela", "Pinilla",
+  "Quijano", "Rangel", "Salcedo", "Tovar", "Ulloa", "Vergara",
+  "Wandurraga", "Xique", "Yagarí", "Zapata", "Aristizábal", "Barragán",
+  "Coronado",
 ];
 
 function generarCiudadanos(offset) {
@@ -263,7 +267,7 @@ function generarCiudadanos(offset) {
       email: `${slug(nombrePila)}.${slug(ap1)}${idx}@correo.com`,
       telefono: telefono(i, idx),
       municipio: ciudad,
-      direccion: `Calle ${10 + i} #${(i * 3) % 90}-${(i * 5) % 80}, ${ciudad}`,
+      direccion: `Avenida ${12 + i} #${(i * 3) % 90}-${(i * 5) % 80}, ${ciudad}`,
       fotoPerfil: foto(idx, genero),
       pais: pais.nombre,
       password: `Ciudadano${idx}#2026`,

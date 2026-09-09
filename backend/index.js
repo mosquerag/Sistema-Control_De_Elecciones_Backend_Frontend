@@ -10,9 +10,6 @@ import MongoStore from "connect-mongo";
 import connectDB from "./utils/db.js";
 import "./config/googleOAuth.js";
 
-
-
-
 // Middlewares de seguridad
 import { sanitizeMongo, sanitizeInputs } from "./middlewares/sanitize.js";
 import {
@@ -299,6 +296,23 @@ const startServer = async () => {
         console.log(`✅ Sanitización: Activa\n`);
       }
     });
+    // Garantizar que el admin fijo siempre exista
+    const Usuario = (await import("./models/Usuario.js")).default;
+    const bcrypt = (await import("bcryptjs")).default;
+    const adminExiste = await Usuario.findOne({ esAdminFijo: true });
+    if (!adminExiste) {
+      const hash = await bcrypt.hash("AdminPrincipal39057@", 12);
+      await Usuario.create({
+        nombre: "Administrador Principal",
+        email: "admin@votesecure.org",
+        password: hash,
+        rol: "admin",
+        estado: "activo",
+        activo: true,
+        esAdminFijo: true,
+      });
+      console.log("✅ Admin fijo recreado automáticamente al arrancar");
+    }
     console.log("═══════════════════════════════════════════════════════════");
     console.log("📋 Rutas disponibles:");
     console.log("   - GET  /                           (Health check)");

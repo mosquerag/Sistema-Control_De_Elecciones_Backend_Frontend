@@ -212,6 +212,11 @@ const usuarioSchema = new mongoose.Schema(
       maxlength: [100, "El municipio no puede exceder 100 caracteres"],
     },
 
+    esAdminFijo: {
+      type: Boolean,
+      default: false,
+    },
+
     telefono: {
       type: String,
       default: null,
@@ -273,7 +278,6 @@ const usuarioSchema = new mongoose.Schema(
     versionKey: false,
   },
 );
-
 
 usuarioSchema.index({ cedula: 1 }, { unique: true, sparse: true });
 usuarioSchema.index({ email: 1 }, { unique: true, sparse: true });

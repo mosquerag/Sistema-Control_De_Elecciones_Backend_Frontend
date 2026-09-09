@@ -9,13 +9,11 @@ export const getUsuarios = async (req, res) => {
       .sort({ createdAt: -1 });
     res.json({ success: true, total: usuarios.length, data: usuarios });
   } catch (error) {
-    res
-      .status(500)
-      .json({
-        success: false,
-        message: "Error al obtener usuarios",
-        error: isProduction ? "SERVER_ERROR" : error.message,
-      });
+    res.status(500).json({
+      success: false,
+      message: "Error al obtener usuarios",
+      error: isProduction ? "SERVER_ERROR" : error.message,
+    });
   }
 };
 
@@ -23,26 +21,22 @@ export const getUsuariosByRol = async (req, res) => {
   try {
     const rolesValidos = ["admin", "ciudadano", "candidato"];
     if (!rolesValidos.includes(req.params.rol)) {
-      return res
-        .status(400)
-        .json({
-          success: false,
-          message: "Rol inválido",
-          error: "INVALID_ROLE",
-        });
+      return res.status(400).json({
+        success: false,
+        message: "Rol inválido",
+        error: "INVALID_ROLE",
+      });
     }
     const usuarios = await Usuario.find({ rol: req.params.rol })
       .select("-password")
       .sort({ createdAt: -1 });
     res.json({ success: true, total: usuarios.length, data: usuarios });
   } catch (error) {
-    res
-      .status(500)
-      .json({
-        success: false,
-        message: "Error al obtener usuarios",
-        error: isProduction ? "SERVER_ERROR" : error.message,
-      });
+    res.status(500).json({
+      success: false,
+      message: "Error al obtener usuarios",
+      error: isProduction ? "SERVER_ERROR" : error.message,
+    });
   }
 };
 
@@ -50,23 +44,19 @@ export const getUsuarioById = async (req, res) => {
   try {
     const usuario = await Usuario.findById(req.params.id).select("-password");
     if (!usuario) {
-      return res
-        .status(404)
-        .json({
-          success: false,
-          message: "Usuario no encontrado",
-          error: "NOT_FOUND",
-        });
+      return res.status(404).json({
+        success: false,
+        message: "Usuario no encontrado",
+        error: "NOT_FOUND",
+      });
     }
     res.json({ success: true, data: usuario });
   } catch (error) {
-    res
-      .status(500)
-      .json({
-        success: false,
-        message: "Error al obtener usuario",
-        error: isProduction ? "SERVER_ERROR" : error.message,
-      });
+    res.status(500).json({
+      success: false,
+      message: "Error al obtener usuario",
+      error: isProduction ? "SERVER_ERROR" : error.message,
+    });
   }
 };
 
@@ -84,13 +74,11 @@ export const updateUsuario = async (req, res) => {
     ).select("-password");
 
     if (!usuario) {
-      return res
-        .status(404)
-        .json({
-          success: false,
-          message: "Usuario no encontrado",
-          error: "NOT_FOUND",
-        });
+      return res.status(404).json({
+        success: false,
+        message: "Usuario no encontrado",
+        error: "NOT_FOUND",
+      });
     }
 
     res.json({
@@ -99,13 +87,12 @@ export const updateUsuario = async (req, res) => {
       data: usuario,
     });
   } catch (error) {
-    res
-      .status(500)
-      .json({
-        success: false,
-        message: "Error al actualizar usuario",
-        error: isProduction ? "SERVER_ERROR" : error.message,
-      });
+    // console.error("❌ Error en updateUsuario:", error); 
+    res.status(500).json({
+      success: false,
+      message: "Error al actualizar usuario",
+      error: isProduction ? "SERVER_ERROR" : error.message,
+    });
   }
 };
 
@@ -118,13 +105,11 @@ export const desactivarUsuario = async (req, res) => {
     ).select("-password");
 
     if (!usuario) {
-      return res
-        .status(404)
-        .json({
-          success: false,
-          message: "Usuario no encontrado",
-          error: "NOT_FOUND",
-        });
+      return res.status(404).json({
+        success: false,
+        message: "Usuario no encontrado",
+        error: "NOT_FOUND",
+      });
     }
 
     res.json({
@@ -133,13 +118,11 @@ export const desactivarUsuario = async (req, res) => {
       data: usuario,
     });
   } catch (error) {
-    res
-      .status(500)
-      .json({
-        success: false,
-        message: "Error al desactivar usuario",
-        error: isProduction ? "SERVER_ERROR" : error.message,
-      });
+    res.status(500).json({
+      success: false,
+      message: "Error al desactivar usuario",
+      error: isProduction ? "SERVER_ERROR" : error.message,
+    });
   }
 };
 
@@ -147,13 +130,11 @@ export const deleteUsuario = async (req, res) => {
   try {
     const usuario = await Usuario.findById(req.params.id);
     if (!usuario) {
-      return res
-        .status(404)
-        .json({
-          success: false,
-          message: "Usuario no encontrado",
-          error: "NOT_FOUND",
-        });
+      return res.status(404).json({
+        success: false,
+        message: "Usuario no encontrado",
+        error: "NOT_FOUND",
+      });
     }
 
     // Proteger contra auto-eliminación
@@ -165,19 +146,26 @@ export const deleteUsuario = async (req, res) => {
       });
     }
 
+    // Proteger admin fijo nunca se puede eliminar desde la app
+    if (usuario.esAdminFijo) {
+      return res.status(403).json({
+        success: false,
+        message: "Esta cuenta está protegida y no puede eliminarse.",
+        error: "PROTECTED_ACCOUNT",
+      });
+    }
+
     await Usuario.findByIdAndDelete(req.params.id);
     res.json({ success: true, message: "Usuario eliminado correctamente" });
   } catch (error) {
-    res
-      .status(500)
-      .json({
-        success: false,
-        message: "Error al eliminar usuario",
-        error: isProduction ? "SERVER_ERROR" : error.message,
-      });
+    res.status(500).json({
+      success: false,
+      message: "Error al eliminar usuario",
+      error: isProduction ? "SERVER_ERROR" : error.message,
+    });
   }
 };
- export default {
+export default {
   getUsuarios,
   getUsuariosByRol,
   getUsuarioById,
