@@ -24,8 +24,8 @@ import GestionTiposEleccion from "@/pages/admin/GestionTiposEleccion";
 import EstadisticasAdmin from "@/pages/admin/EstadisticasAdmin";
 import EleccionListTotal from "@/pages/admin/EleccionListTotal";
 import GestionCiudadanos from "@/pages/admin/GestionCiudadanos";
-// import GestionAdministradores from "@/pages/admin/GestionAdministradores";
 import GestionAdmin from "@/pages/admin/GestionAdmin";
+
 
 
 // ── Páginas Ciudadano ──────────────────────────────────────

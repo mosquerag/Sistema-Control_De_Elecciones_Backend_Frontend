@@ -7,7 +7,7 @@ import PageHeader from "@/components/common/PageHeader";
 import BackButton from "@/components/common/BackButton";
 import Button from "@/components/common/Button";
 import Modal from "@/components/common/Modal";
-import AdminList from "./AdminList.jsx";
+import AdminList from "./Adminlist.jsx";
 import RegisterAdministrador from "../auth/RegisterAdministrador";
 import { REGISTER_CONFIG } from "@/utils/registerConfig";
 import { mostrarAlerta, confirmarEliminacion, manejarErrorApi, toastExito } from "@/utils/alertas";
