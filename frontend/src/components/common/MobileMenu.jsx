@@ -34,7 +34,11 @@ export default function MobileMenu({ menuOpen, setMenuOpen }) {
           <Button text="Contacto" className="w-full !bg-slate-800 dark:!bg-blue-900 border border-blue-600 hover:bg-slate-300 dark:hover:bg-slate-700" />
         </HashLink>
 
-        <HashLink smooth to="/#registrarse" onClick={() => setMenuOpen(false)}>
+        {/* <HashLink smooth to="/#registrarse" onClick={() => setMenuOpen(false)}>
+          <Button text="Registrarse" className="w-full !bg-slate-800 dark:!bg-blue-900 border border-blue-600 hover:bg-slate-300 dark:hover:bg-slate-700" />
+        </HashLink> */}
+
+        <HashLink smooth to="/Registrarse" onClick={() => setMenuOpen(false)}>
           <Button text="Registrarse" className="w-full !bg-slate-800 dark:!bg-blue-900 border border-blue-600 hover:bg-slate-300 dark:hover:bg-slate-700" />
         </HashLink>
 
