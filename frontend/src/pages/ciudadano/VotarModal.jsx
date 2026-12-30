@@ -1,5 +1,6 @@
 import Modal from "@/components/common/Modal";
 import Button from "@/components/common/Button";
+import { AlertTriangle, Vote } from "lucide-react";
 
 const VotarModal = ({ isOpen, candidato, onConfirm, onCancel, loading }) => {
   return (
@@ -28,7 +29,9 @@ const VotarModal = ({ isOpen, candidato, onConfirm, onCancel, loading }) => {
       }
     >
       <div className="text-center py-6">
-        <div className="text-6xl mb-4">🗳️</div>
+        <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-blue-100 dark:bg-slate-800 flex items-center justify-center">
+          <Vote className="w-8 h-8 text-blue-700 dark:text-blue-300" aria-hidden="true" />
+        </div>
         <h3 className="text-2xl font-bold mb-4">
           ¿Confirmas tu voto por <span className="text-primary">{candidato?.nombre}</span>?
         </h3>
@@ -37,7 +40,8 @@ const VotarModal = ({ isOpen, candidato, onConfirm, onCancel, loading }) => {
         </p>
         <div className="bg-yellow-50 dark:bg-yellow-100 border border-yellow-100 dark:border-yellow-400 rounded-lg p-4 mt-6">
           <p className="text-sm text-yellow-800 dark:text-yellow-700">
-            ⚠️ <strong>Importante:</strong> Esta acción no se puede revertir. 
+            <AlertTriangle className="w-4 h-4 inline mr-1" aria-hidden="true" />
+            <strong>Importante:</strong> Esta acción no se puede revertir.
             Una vez registrado tu voto, no podrás cambiarlo.
           </p>
         </div>

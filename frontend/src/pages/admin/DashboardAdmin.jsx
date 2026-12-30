@@ -21,55 +21,53 @@ import {
   UserCheck,
   Shield,
 } from "lucide-react";
-
-
 const MENU_ITEMS = [
   {
     id: "tipos",
     title: "Tipos de Elección",
-    desc: "Gestionar categorías de elecciones",
+    description: "Configura y administra los tipos de elección",
     icon: <FileText className="w-5 h-5 md:w-6 md:h-6" />,
     route: ROUTES.GESTION_TIPOS_ELECCION,
   },
   {
     id: "elecciones",
-    title: "Gestionar Elecciones",
-    desc: "Crear y administrar elecciones",
+    title: "Elecciones",
+    description: "Crea y gestiona elecciones",
     icon: <Vote className="w-5 h-5 md:w-6 md:h-6" />,
     route: ROUTES.GESTION_ELECCIONES,
   },
   {
     id: "stats",
     title: "Estadísticas",
-    desc: "Ver resultados y análisis",
+    description: "Consulta resultados y métricas del sistema",
     icon: <BarChart3 className="w-5 h-5 md:w-6 md:h-6" />,
     route: ROUTES.ESTADISTICAS_ADMIN,
   },
   {
     id: "candidatos",
-    title: "Gestionar Candidatos",
-    desc: "Registrar y administrar candidatos",
+    title: "Candidatos",
+    description: "Gestiona candidatos y postulaciones",
     icon: <UserCheck className="w-5 h-5 md:w-6 md:h-6" />,
     route: ROUTES.GESTION_CANDIDATOS,
   },
   {
     id: "ciudadanos",
-    title: "Gestionar Ciudadanos",
-    desc: "Registrar y administrar ciudadanos",
+    title: "Ciudadanos",
+    description: "Administra ciudadanos registrados",
     icon: <Users className="w-5 h-5 md:w-6 md:h-6" />,
     route: ROUTES.GESTION_CIUDADANOS,
   },
   {
     id: "administradores",
-    title: "Gestionar administradores",
-    desc: "Registrar y administrar Administradores",
+    title: "Administradores",
+    description: "Gestiona cuentas administrativas",
     icon: <Users className="w-5 h-5 md:w-6 md:h-6" />,
     route: ROUTES.GESTION_ADMINISTRADORES,
   },
   {
     id: "usuarios",
-    title: "Gestionar Usuarios",
-    desc: "Ver y administrar usuarios del sistema",
+    title: "Usuarios",
+    description: "Consulta y administra usuarios del sistema",
     icon: <Shield className="w-5 h-5 md:w-6 md:h-6" />,
     route: ROUTES.GESTION_USUARIOS,
   },
@@ -146,7 +144,7 @@ export default function DashboardAdmin() {
     <>
       <WelcomeBanner
         nombre={user?.nombre}
-        subtitle="Ejecuta y administra elecciones de manera eficiente"
+        subtitle={"Ejecuta y administra elecciones de manera eficiente"}
       />
       <DashboardStats stats={stats} />
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
@@ -154,7 +152,7 @@ export default function DashboardAdmin() {
           <ActionCard
             key={item.id}
             title={item.title}
-            description={item.desc}
+            description={item.description}
             icon={item.icon}
             route={item.route}
           />

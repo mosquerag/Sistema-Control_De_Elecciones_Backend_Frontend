@@ -174,7 +174,7 @@ function ActivityFeed() {
       2000,
     );
     return () => clearInterval(t);
-  }, []);
+  }, [EVENTS.length]);
 
   return (
     // <div

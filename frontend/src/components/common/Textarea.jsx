@@ -1,4 +1,6 @@
 
+import { AlertCircle } from "lucide-react";
+
 const Textarea = ({
   id,
   name,
@@ -40,7 +42,7 @@ const Textarea = ({
           disabled:opacity-50 disabled:cursor-not-allowed
           ${hasError
             ? 'border-red-500 focus:ring-red-300 dark:focus:ring-red-800'
-            : 'border-blue-300 dark:border-blue-500 focus:border-blue-500 dark:focus:border-blue-400 focus:ring-blue-200 dark:focus:ring-blue-400'
+            : 'border-blue-500 dark:border-blue-500 focus:border-blue-500 dark:focus:border-blue-400 focus:ring-blue-300 dark:focus:ring-blue-800'
           }
           ${className}
         `.replace(/\s+/g, ' ').trim()}
@@ -53,7 +55,8 @@ const Textarea = ({
           role="alert"
           className="mt-1 text-xs text-red-600 dark:text-red-400 flex items-center gap-1"
         >
-          <span aria-hidden="true">⚠</span> {error}
+          <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          {error}
         </p>
       )}
     </div>

@@ -7,34 +7,39 @@ import {
   deleteCandidato,
   desactivarCandidato,
 } from '../controllers/candidatosController.js';
-import { verifyToken, verifyAdmin } from '../middlewares/verifyToken.js';
+import { verifyToken, verifyAdmin, verifyCiudadano } from '../middlewares/verifyToken.js';
 
 const router = express.Router();
 
 // ═══════════════════════════════════════════════════════════════════════
-// RUTAS PÚBLICAS
+// RUTAS PROTEGIDAS
 // ═══════════════════════════════════════════════════════════════════════
 
 /**
  * @route GET /api/candidatos
- * @description Obtener todos los candidatos activos
- * @access Público
+ * @description Obtener todos los candidatos activos (filtrado por país)
+ * @access Privado (autenticado)
  */
-router.get('/', getCandidatos);
+router.get('/', verifyToken, getCandidatos);
 
 /**
  * @route GET /api/candidatos/eleccion/:idEleccion
  * @description Obtener candidatos por elección
- * @access Público
+ * @access Privado (ciudadano)
  */
-router.get('/eleccion/:idEleccion', getCandidatosByEleccion);
+router.get(
+  '/eleccion/:idEleccion',
+  verifyToken,
+  verifyCiudadano,
+  getCandidatosByEleccion,
+);
 
 /**
  * @route GET /api/candidatos/:id
- * @description Obtener candidato por ID
- * @access Público
+ * @description Obtener candidato por ID (validando país)
+ * @access Privado (autenticado)
  */
-router.get('/:id', getCandidatoById);
+router.get('/:id', verifyToken, getCandidatoById);
 
 // ═══════════════════════════════════════════════════════════════════════
 // RUTAS SOLO ADMIN

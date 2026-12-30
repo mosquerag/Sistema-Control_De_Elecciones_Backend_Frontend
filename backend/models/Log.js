@@ -1,26 +1,26 @@
-import mongoose from 'mongoose';
+﻿import mongoose from 'mongoose';
 
-// ═══════════════════════════════════════════════════════════════════════
-// DEFINICIÓN DEL SCHEMA
-// ═══════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// DEFINICIÃ“N DEL SCHEMA
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 const logSchema = new mongoose.Schema(
   {
-    // ══════════════════════════════════════════════════════════════════
-    // INFORMACIÓN DE LA ACCIÓN
-    // ══════════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+    // INFORMACIÃ“N DE LA ACCIÃ“N
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
     /**
-     * Tipo de acción realizada
+     * Tipo de acciÃ³n realizada
      * @required
      */
     accion: {
       type: String,
-      required: [true, 'La acción es obligatoria'],
+      required: [true, 'La acciÃ³n es obligatoria'],
       trim: true,
       enum: {
         values: [
-          // Autenticación
+          // AutenticaciÃ³n
           'login',
           'login_admin',
           'login_ciudadano',
@@ -33,7 +33,7 @@ const logSchema = new mongoose.Schema(
           'cambiar_password',
           'intento_login_fallido',
           
-          // Aprobación
+          // AprobaciÃ³n
           'aprobar_usuario',
           'rechazar_usuario',
           'rechazar_usuario_notificacion',
@@ -44,11 +44,11 @@ const logSchema = new mongoose.Schema(
           'actualizar_perfil',
           'actualizar_foto',
           
-          // Votación
+          // VotaciÃ³n
           'emitir_voto',
           'intento_voto_duplicado',
           
-          // Administración
+          // AdministraciÃ³n
           'crear_eleccion',
           'actualizar_eleccion',
           'eliminar_eleccion',
@@ -64,12 +64,12 @@ const logSchema = new mongoose.Schema(
           'acceso_denegado',
           'accion_sospechosa',
         ],
-        message: 'Tipo de acción inválido',
+        message: 'Tipo de acciÃ³n invÃ¡lido',
       },
     },
 
     /**
-     * Tipo de usuario que realizó la acción
+     * Tipo de usuario que realizÃ³ la acciÃ³n
      * @required
      */
     tipoUsuario: {
@@ -77,13 +77,13 @@ const logSchema = new mongoose.Schema(
       required: [true, 'El tipo de usuario es obligatorio'],
       enum: {
         values: ['admin', 'ciudadano', 'candidato', 'sistema', 'anonimo'],
-        message: 'Tipo de usuario inválido',
+        message: 'Tipo de usuario invÃ¡lido',
       },
     },
 
     /**
-     * Usuario que realizó la acción
-     * @optional (puede ser null para acciones del sistema o anónimas)
+     * Usuario que realizÃ³ la acciÃ³n
+     * @optional (puede ser null para acciones del sistema o anÃ³nimas)
      * @ref Usuario
      */
     idUsuario: {
@@ -93,13 +93,13 @@ const logSchema = new mongoose.Schema(
     },
 
     /**
-     * Usuario afectado por la acción (si aplica)
+     * Usuario afectado por la acciÃ³n (si aplica)
      * @optional
      * @ref Usuario
      * 
      * Ejemplos:
-     * - Admin aprueba a ciudadano → idUsuarioAfectado = ciudadano
-     * - Admin bloquea a candidato → idUsuarioAfectado = candidato
+     * - Admin aprueba a ciudadano â†’ idUsuarioAfectado = ciudadano
+     * - Admin bloquea a candidato â†’ idUsuarioAfectado = candidato
      */
     idUsuarioAfectado: {
       type: mongoose.Schema.Types.ObjectId,
@@ -108,12 +108,12 @@ const logSchema = new mongoose.Schema(
     },
 
     /**
-     * Detalles adicionales de la acción (flexible)
+     * Detalles adicionales de la acciÃ³n (flexible)
      * @optional
      * 
      * Ejemplos:
      * - Login: { email, exito: true }
-     * - Aprobación: { nombre, cedula, motivoRechazo }
+     * - AprobaciÃ³n: { nombre, cedula, motivoRechazo }
      * - Voto: { idEleccion, idCandidato }
      */
     detalles: {
@@ -121,12 +121,12 @@ const logSchema = new mongoose.Schema(
       default: {},
     },
 
-    // ══════════════════════════════════════════════════════════════════
-    // INFORMACIÓN DE RASTREO
-    // ══════════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+    // INFORMACIÃ“N DE RASTREO
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
     /**
-     * Dirección IP desde donde se realizó la acción
+     * DirecciÃ³n IP desde donde se realizÃ³ la acciÃ³n
      * @optional
      */
     ipAddress: {
@@ -146,7 +146,7 @@ const logSchema = new mongoose.Schema(
     },
 
     /**
-     * Geolocalización aproximada (si está disponible)
+     * GeolocalizaciÃ³n aproximada (si estÃ¡ disponible)
      * @optional
      */
     geolocalizacion: {
@@ -158,12 +158,12 @@ const logSchema = new mongoose.Schema(
       },
     },
 
-    // ══════════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
     // RESULTADO Y METADATA
-    // ══════════════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
     /**
-     * Resultado de la acción
+     * Resultado de la acciÃ³n
      * @default exito
      * @enum exito, fallo, pendiente
      */
@@ -171,13 +171,13 @@ const logSchema = new mongoose.Schema(
       type: String,
       enum: {
         values: ['exito', 'fallo', 'pendiente'],
-        message: 'Resultado inválido',
+        message: 'Resultado invÃ¡lido',
       },
       default: 'exito',
     },
 
     /**
-     * Mensaje de error (si la acción falló)
+     * Mensaje de error (si la acciÃ³n fallÃ³)
      * @optional
      */
     mensajeError: {
@@ -187,7 +187,7 @@ const logSchema = new mongoose.Schema(
     },
 
     /**
-     * Duración de la operación en milisegundos
+     * DuraciÃ³n de la operaciÃ³n en milisegundos
      * @optional
      */
     duracion: {
@@ -205,7 +205,7 @@ const logSchema = new mongoose.Schema(
       type: String,
       enum: {
         values: ['debug', 'info', 'warning', 'error', 'critical'],
-        message: 'Severidad inválida',
+        message: 'Severidad invÃ¡lida',
       },
       default: 'info',
     },
@@ -222,48 +222,48 @@ const logSchema = new mongoose.Schema(
   },
   {
     // Opciones del schema
-    timestamps: true, // Agrega createdAt y updatedAt automáticamente
+    timestamps: true, // Agrega createdAt y updatedAt automÃ¡ticamente
     versionKey: false, // Desactiva __v
   }
 );
 
-// ═══════════════════════════════════════════════════════════════════════
-// ÍNDICES
-// ═══════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// ÃNDICES
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
-// Índice para consultas por acción
+// Ãndice para consultas por acciÃ³n
 logSchema.index({ accion: 1 });
 
-// Índice para consultas por usuario
+// Ãndice para consultas por usuario
 logSchema.index({ idUsuario: 1 });
 
-// Índice para consultas por usuario afectado
+// Ãndice para consultas por usuario afectado
 logSchema.index({ idUsuarioAfectado: 1 });
 
-// Índice para consultas por fecha (más recientes primero)
+// Ãndice para consultas por fecha (mÃ¡s recientes primero)
 logSchema.index({ createdAt: -1 });
 
-// Índice para consultas por resultado
+// Ãndice para consultas por resultado
 logSchema.index({ resultado: 1 });
 
-// Índice para consultas por severidad
+// Ãndice para consultas por severidad
 logSchema.index({ severidad: 1 });
 
-// Índice para consultas por IP (detectar actividad sospechosa)
+// Ãndice para consultas por IP (detectar actividad sospechosa)
 logSchema.index({ ipAddress: 1 });
 
-// Índice compuesto para auditorías
+// Ãndice compuesto para auditorÃ­as
 logSchema.index({ accion: 1, tipoUsuario: 1, createdAt: -1 });
 
-// Índice compuesto para errores
+// Ãndice compuesto para errores
 logSchema.index({ resultado: 1, severidad: 1, createdAt: -1 });
 
-// ═══════════════════════════════════════════════════════════════════════
-// MÉTODOS ESTÁTICOS
-// ═══════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// MÃ‰TODOS ESTÃTICOS
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /**
- * Registra una acción en el sistema
+ * Registra una acciÃ³n en el sistema
  * @param {Object} datos - Datos del log
  * @returns {Promise<Log>}
  */
@@ -275,7 +275,7 @@ logSchema.statics.registrar = async function (datos) {
 /**
  * Obtiene logs por usuario
  * @param {ObjectId} idUsuario - ID del usuario
- * @param {Number} limit - Límite de resultados
+ * @param {Number} limit - LÃ­mite de resultados
  * @returns {Promise<Array>}
  */
 logSchema.statics.porUsuario = async function (idUsuario, limit = 50) {
@@ -286,9 +286,9 @@ logSchema.statics.porUsuario = async function (idUsuario, limit = 50) {
 };
 
 /**
- * Obtiene logs de una acción específica
- * @param {String} accion - Tipo de acción
- * @param {Number} limit - Límite de resultados
+ * Obtiene logs de una acciÃ³n especÃ­fica
+ * @param {String} accion - Tipo de acciÃ³n
+ * @param {Number} limit - LÃ­mite de resultados
  * @returns {Promise<Array>}
  */
 logSchema.statics.porAccion = async function (accion, limit = 100) {
@@ -301,7 +301,7 @@ logSchema.statics.porAccion = async function (accion, limit = 100) {
 
 /**
  * Obtiene logs de errores
- * @param {Number} limit - Límite de resultados
+ * @param {Number} limit - LÃ­mite de resultados
  * @returns {Promise<Array>}
  */
 logSchema.statics.errores = async function (limit = 50) {
@@ -312,8 +312,8 @@ logSchema.statics.errores = async function (limit = 50) {
 };
 
 /**
- * Obtiene logs críticos
- * @param {Number} limit - Límite de resultados
+ * Obtiene logs crÃ­ticos
+ * @param {Number} limit - LÃ­mite de resultados
  * @returns {Promise<Array>}
  */
 logSchema.statics.criticos = async function (limit = 50) {
@@ -324,7 +324,7 @@ logSchema.statics.criticos = async function (limit = 50) {
 };
 
 /**
- * Obtiene estadísticas de logs
+ * Obtiene estadÃ­sticas de logs
  * @param {Date} desde - Fecha inicio
  * @param {Date} hasta - Fecha fin
  * @returns {Promise<Object>}
@@ -365,7 +365,7 @@ logSchema.statics.estadisticas = async function (desde, hasta) {
 
 /**
  * Detecta actividad sospechosa de una IP
- * @param {String} ipAddress - Dirección IP
+ * @param {String} ipAddress - DirecciÃ³n IP
  * @param {Number} minutos - Ventana de tiempo (default: 15)
  * @returns {Promise<Object>}
  */
@@ -382,14 +382,14 @@ logSchema.statics.actividadSospechosa = async function (ipAddress, minutos = 15)
   return {
     ipAddress,
     intentos,
-    sospechosa: intentos >= 5, // 5 o más intentos fallidos en 15 min
+    sospechosa: intentos >= 5, // 5 o mÃ¡s intentos fallidos en 15 min
     desde,
   };
 };
 
 /**
- * Limpia logs antiguos (más de X días)
- * @param {Number} dias - Días de antigüedad (default: 365)
+ * Limpia logs antiguos (mÃ¡s de X dÃ­as)
+ * @param {Number} dias - DÃ­as de antigÃ¼edad (default: 365)
  * @param {String} severidad - Solo limpiar logs de cierta severidad
  * @returns {Promise<Object>}
  */
@@ -412,7 +412,7 @@ logSchema.statics.limpiarAntiguos = async function (dias = 365, severidad = null
 };
 
 /**
- * Obtiene historial de un usuario específico afectado
+ * Obtiene historial de un usuario especÃ­fico afectado
  * @param {ObjectId} idUsuario - ID del usuario
  * @returns {Promise<Array>}
  */
@@ -428,9 +428,9 @@ logSchema.statics.historialUsuario = async function (idUsuario) {
     .populate('idUsuarioAfectado', 'nombre email rol');
 };
 
-// ═══════════════════════════════════════════════════════════════════════
-// MÉTODOS DE INSTANCIA
-// ═══════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// MÃ‰TODOS DE INSTANCIA
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /**
  * Verifica si el log representa un error
@@ -445,12 +445,12 @@ logSchema.methods.esError = function () {
  * @returns {String}
  */
 logSchema.methods.resumen = function () {
-  const fecha = this.createdAt.toLocaleString('es-DO');
+  const fecha = this.createdAt.toLocaleString('es-CO');
   return `[${fecha}] ${this.accion} - ${this.resultado} (${this.severidad})`;
 };
 
-// ═══════════════════════════════════════════════════════════════════════
-// EXPORTACIÓN DEL MODELO
-// ═══════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// EXPORTACIÃ“N DEL MODELO
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 export default mongoose.model('Log', logSchema);

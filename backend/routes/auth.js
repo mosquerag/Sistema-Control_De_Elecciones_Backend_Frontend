@@ -1,5 +1,3 @@
-
-
 import express from "express";
 import passport from "passport";
 
@@ -20,24 +18,28 @@ import {
   refreshToken as refreshTokenController,
   cambiarPassword,
 } from "../controllers/authController.js";
-import { verifyIdentity, resetPassword } from '../controllers/forgotPasswordController.js';
-console.log('forgotPassword cargado:', { verifyIdentity, resetPassword });
-
-
-
+import { verifyIdentity, resetPassword } from "../controllers/forgotPasswordController.js";
+import { isGoogleOAuthConfigured } from "../config/googleOAuth.js";
+import {
+  construirErrorOAuthRedirect,
+  generarEstadoOAuth,
+  mapearErrorOAuth,
+  validarEstadoOAuth,
+} from "../utils/oauthState.js";
 import { verifyToken } from "../middlewares/verifyToken.js";
 import { esAdmin } from "../middlewares/roleMiddleware.js";
 import { validateAuthInputs } from "../middlewares/sanitize.js";
-import { loginLimiter, registerLimiter, passwordResetLimiter } from "../middlewares/rateLimiter.js";
+import {
+  loginLimiter,
+  registerLimiter,
+  passwordResetLimiter,
+} from "../middlewares/rateLimiter.js";
 
 const router = express.Router();
 
-router.use((req, res, next) => {
-  console.log(`[AUTH ROUTER] ${req.method} ${req.path}`);
-  next();
-});
-
-// ── REGISTRO PÚBLICO ─────────────────────────────────────────────────
+// ── REGISTRO PÚBLICO ──────────────────────────────────────────────────
+// El admin se activa de inmediato; ciudadano y candidato quedan pendientes
+// de aprobación. Ninguna de estas rutas exige sesión ni token.
 router.post(
   "/register/admin",
   registerLimiter,
@@ -57,8 +59,9 @@ router.post(
   registerCandidato,
 );
 
-router.post('/verify-identity', passwordResetLimiter, verifyIdentity);
-router.post('/reset-password', passwordResetLimiter, resetPassword);
+// ── RECUPERACIÓN DE CONTRASEÑA (una sola definición, con rate limit) ──
+router.post("/verify-identity", passwordResetLimiter, verifyIdentity);
+router.post("/reset-password", passwordResetLimiter, resetPassword);
 
 // ── REGISTRO POR ADMIN (protegido) ───────────────────────────────────
 router.post(
@@ -99,39 +102,49 @@ router.post(
 );
 
 // ── GOOGLE OAUTH ──────────────────────────────────────────────────────
-// router.get("/google", (req, res, next) => {
-//   const rol = req.query.rol || "ciudadano";
-//   passport.authenticate("google", {
-//     scope: ["profile", "email"],
-//     state: rol,
-//   })(req, res, next);
-// });
-
 router.get("/google", (req, res, next) => {
-  passport.authenticate("google", {
+  if (!isGoogleOAuthConfigured()) {
+    return construirErrorOAuthRedirect(
+      res,
+      "oauth_not_configured",
+      "El inicio de sesión con Google no está configurado en el servidor. Contacta al administrador.",
+    );
+  }
+
+  // State aleatorio + cookie httpOnly para evitar CSRF. Nunca se envía un rol.
+  const state = generarEstadoOAuth(res);
+  return passport.authenticate("google", {
     scope: ["profile", "email"],
-    state: "admin",
+    state,
+    session: false,
   })(req, res, next);
 });
 
-router.get(
-  "/google/callback",
-  passport.authenticate("google", {
-    failureRedirect: `${process.env.FRONTEND_URL}/iniciosesion?error=oauth_failed`,
-    session: false,
-  }),
-  googleCallback,
-);
+router.get("/google/callback", (req, res, next) => {
+  if (!validarEstadoOAuth(req, res)) {
+    return construirErrorOAuthRedirect(
+      res,
+      "invalid_oauth_state",
+      "La solicitud de Google no pudo verificarse por seguridad. Inténtalo de nuevo.",
+    );
+  }
 
-router.post("/google/register", googleRegister);
+  return passport.authenticate("google", { session: false }, (err, usuario) => {
+    if (err || !usuario) {
+      const { code, message } = mapearErrorOAuth(err);
+      return construirErrorOAuthRedirect(res, code, message);
+    }
+    req.user = usuario;
+    return googleCallback(req, res, next);
+  })(req, res, next);
+});
+
+router.post("/google/register", registerLimiter, verifyToken, googleRegister);
 
 // ── GESTIÓN DE SESIÓN ─────────────────────────────────────────────────
 router.post("/logout", verifyToken, logout);
 router.get("/verify-token", verifyToken, verifyTokenController);
 router.post("/refresh-token", refreshTokenController);
 router.put("/change-password", verifyToken, cambiarPassword);
-
-router.post('/verify-identity', verifyIdentity);
-router.post('/reset-password',  resetPassword);
 
 export default router;

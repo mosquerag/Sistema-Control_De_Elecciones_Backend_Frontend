@@ -62,6 +62,9 @@ const app = express();
 const PORT = process.env.PORT || 4000;
 const isProduction = process.env.NODE_ENV === "production";
 
+// Detrás de Render/Heroku/Vercel o cualquier proxy inverso HTTPS
+app.set("trust proxy", 1);
+
 // ═══════════════════════════════════════════════════════════════════════
 // SEGURIDAD — HELMET
 // ═══════════════════════════════════════════════════════════════════════
@@ -96,9 +99,17 @@ app.use(
 // CORS — Lista blanca de orígenes permitidos
 // ═══════════════════════════════════════════════════════════════════════
 
-const allowedOrigins = process.env.ALLOWED_ORIGINS
-  ? process.env.ALLOWED_ORIGINS.split(",").map((o) => o.trim())
-  : [process.env.FRONTEND_URL, "http://localhost:5173"];
+const allowedOrigins = [
+  ...(process.env.CORS || "").split(","),
+  ...(process.env.ALLOWED_ORIGINS || "").split(","),
+  process.env.FRONTEND_URL,
+  ...(isProduction ? [] : [
+    "http://localhost:5173",
+    "http://localhost:5174",
+  ]),
+]
+  .map((origen) => origen?.trim().replace(/\/$/, ""))
+  .filter(Boolean);
 
 app.use(
   cors({
@@ -106,6 +117,12 @@ app.use(
       // Herramientas como Postman no envían origin en desarrollo
       if (!origin && !isProduction) return callback(null, true);
       if (allowedOrigins.includes(origin)) return callback(null, true);
+      if (
+        !isProduction &&
+        /^http:\/\/localhost:51\d{2}$/.test(origin || "")
+      ) {
+        return callback(null, true);
+      }
       callback(new Error("No permitido por CORS"));
     },
     credentials: true,
@@ -148,6 +165,7 @@ app.use(
       httpOnly: true,
       maxAge: 24 * 60 * 60 * 1000,
       sameSite: isProduction ? "none" : "lax",
+      path: "/",
     },
   }),
 );
@@ -196,8 +214,7 @@ app.use("/api/auth/register", registerLimiter);
 app.use("/api/auth", authRoutes);
 
 // Votos (rate limit muy estricto)
-app.use("/api/votos", voteLimiter, votosRoutes); /**con restrincion de votos  */
-// app.use("/api/votos", votosRoutes); /** sin restiricon de votos */
+app.use("/api/votos", voteLimiter, votosRoutes);
 // Rutas protegidas
 app.use("/api/approval", approvalRoutes);
 app.use("/api/notificaciones", notificacionesRoutes);
@@ -276,7 +293,7 @@ app.use((err, req, res, _next) => {
   res.status(err.status || 500).json({
     success: false,
     message: isProduction ? "Error interno del servidor" : err.message,
-    error: isProduction ? "INTERNAL_ERROR" : err.stack,
+    error: "INTERNAL_ERROR",
   });
 });
 
@@ -296,37 +313,7 @@ const startServer = async () => {
         console.log(`✅ Sanitización: Activa\n`);
       }
     });
-    // Garantizar que el admin fijo siempre exista
-    const Usuario = (await import("./models/Usuario.js")).default;
-    const bcrypt = (await import("bcryptjs")).default;
-    const adminExiste = await Usuario.findOne({ esAdminFijo: true });
-    if (!adminExiste) {
-      const hash = await bcrypt.hash("AdminPrincipal39057@", 12);
-      await Usuario.create({
-        nombre: "Administrador Principal",
-        email: "admin@votesecure.org",
-        password: hash,
-        rol: "admin",
-        estado: "activo",
-        activo: true,
-        esAdminFijo: true,
-      });
-      console.log("✅ Admin fijo recreado automáticamente al arrancar");
-    }
-    console.log("═══════════════════════════════════════════════════════════");
-    console.log("📋 Rutas disponibles:");
-    console.log("   - GET  /                           (Health check)");
-    console.log("   - GET  /health                     (Status)");
-    console.log("   - POST /api/auth/register/*        (Registro)");
-    console.log("   - POST /api/auth/login/*           (Login)");
-    console.log("   - GET  /api/auth/google            (Google OAuth)");
-    console.log("   - GET  /api/approval/*             (Aprobaciones)");
-    console.log("   - GET  /api/profile                (Perfil)");
-    console.log("   - POST /api/votos                  (Votar)");
-    console.log("   - GET  /api/estadisticas/*         (Resultados)");
-    console.log(
-      "═══════════════════════════════════════════════════════════\n",
-    );
+    // No se crean administradores con contraseñas hardcodeadas al arrancar.
   } catch (error) {
     console.error("❌ Error al iniciar el servidor:", error.message);
     process.exit(1);

@@ -53,6 +53,25 @@ const notificacionSchema = new mongoose.Schema(
     },
 
     /**
+     * País del usuario que generó la notificación (aislamiento por país).
+     */
+    pais: {
+      type: String,
+      trim: true,
+      default: null,
+      index: true,
+    },
+
+    /**
+     * Referencia opcional al país (colección Pais).
+     */
+    idPais: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Pais',
+      default: null,
+    },
+
+    /**
      * Mensaje de la notificación
      * @required
      */

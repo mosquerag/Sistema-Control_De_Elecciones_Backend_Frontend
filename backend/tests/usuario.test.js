@@ -20,6 +20,31 @@ beforeEach(async () => {
 });
 
 describe("Usuario — reglas de Google OAuth", () => {
+  it("normaliza cédulas y bloquea duplicados con formato distinto", async () => {
+    await Usuario.create({
+      nombre: "Usuario Normalizado",
+      email: "normalizado@ejemplo.com",
+      cedula: "402-556-677 88",
+      password: "PasswordSeguro1",
+      rol: "ciudadano",
+      estado: "activo",
+      fotoPerfil: "https://example.com/foto.jpg",
+    });
+    await Usuario.syncIndexes();
+
+    await expect(
+      Usuario.create({
+        nombre: "Usuario Duplicado",
+        email: "duplicado@ejemplo.com",
+        cedula: "40255667788",
+        password: "PasswordSeguro2",
+        rol: "ciudadano",
+        estado: "activo",
+        fotoPerfil: "https://example.com/foto2.jpg",
+      }),
+    ).rejects.toThrow();
+  });
+
   it("permite crear un admin de Google SIN cédula ni contraseña", async () => {
     const admin = await Usuario.create({
       nombre: "Admin Google " + Date.now(),

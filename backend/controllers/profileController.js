@@ -1,7 +1,11 @@
 import Usuario from "../models/Usuario.js";
 import bcrypt from "bcryptjs";
-
-const isProduction = process.env.NODE_ENV === "production";
+import {
+  countryMismatch,
+  getAdminCountry,
+  isGlobalAdmin,
+  normalizeCountry,
+} from "../utils/countryScope.js";
 
 export const obtenerPerfil = async (req, res) => {
   try {
@@ -20,7 +24,7 @@ export const obtenerPerfil = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Error al obtener perfil.",
-      error: isProduction ? "SERVER_ERROR" : error.message,
+      error: "SERVER_ERROR",
     });
   }
 };
@@ -64,7 +68,7 @@ export const actualizarPerfil = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Error al actualizar perfil.",
-      error: isProduction ? "SERVER_ERROR" : error.message,
+      error: "SERVER_ERROR",
     });
   }
 };
@@ -122,7 +126,7 @@ export const actualizarFotoPerfil = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Error al actualizar foto de perfil.",
-      error: isProduction ? "SERVER_ERROR" : error.message,
+      error: "SERVER_ERROR",
     });
   }
 };
@@ -195,7 +199,7 @@ export const cambiarPassword = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Error al cambiar contraseña.",
-      error: isProduction ? "SERVER_ERROR" : error.message,
+      error: "SERVER_ERROR",
     });
   }
 };
@@ -212,12 +216,25 @@ export const obtenerPerfilUsuario = async (req, res) => {
           error: "NOT_FOUND",
         });
     }
+    if (!isGlobalAdmin(req.user)) {
+      const adminCountry = getAdminCountry(req.user);
+      if (!adminCountry) {
+        return res.status(403).json({
+          success: false,
+          message: "Tu cuenta de administrador no tiene un país asignado. Contacta a un administrador principal.",
+          error: "ADMIN_COUNTRY_REQUIRED",
+        });
+      }
+      if (normalizeCountry(usuario.pais) !== normalizeCountry(adminCountry)) {
+        return countryMismatch(res, "No puedes consultar el perfil de un usuario de otro país.");
+      }
+    }
     return res.status(200).json({ success: true, data: usuario });
   } catch (error) {
     return res.status(500).json({
       success: false,
       message: "Error al obtener perfil del usuario.",
-      error: isProduction ? "SERVER_ERROR" : error.message,
+      error: "SERVER_ERROR",
     });
   }
 };

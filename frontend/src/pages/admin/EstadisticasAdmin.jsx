@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { getResultadosEleccion } from "@/api/estadisticas";
 import { getElecciones } from "@/api/elecciones";
@@ -14,6 +14,7 @@ import StatusBadge from "@/components/common/StatusBadge";
 import FilterBar from "@/components/common/FilterBar";
 import { manejarErrorApi } from "@/utils/alertas";
 import Avatar from "@/components/common/Avatar";
+import { useAuth } from "@/hooks/useAuth";
 
 const COLORES = ["#1D9E75", "#378ADD", "#BA7517", "#B4B2A9"];
 const PCT_COLORS = [
@@ -80,6 +81,9 @@ const DonutChart = ({ resultados }) => {
 const EstadisticasAdmin = () => {
   const navigate = useNavigate();
   const { idEleccion } = useParams();
+  const { user } = useAuth();
+  const redirectingRef = useRef(false);
+  const loadedResultRef = useRef(null);
 
   const [elecciones, setElecciones] = useState([]);
   const [resultados, setResultados] = useState(null);
@@ -88,37 +92,64 @@ const EstadisticasAdmin = () => {
   const [filterEstado, setFilterEstado] = useState("todos");
   const [filterFecha, setFilterFecha] = useState("todas");
 
-  useEffect(() => {
-    loadElecciones();
-  }, []);
-  useEffect(() => {
-    if (idEleccion) loadResultados(idEleccion);
-  }, [idEleccion]);
-
-  const loadElecciones = async () => {
-    try {
-      setLoading(true);
-      const res = await getElecciones();
-      setElecciones(res.data?.data || res.data || []);
-    } catch (error) {
-      manejarErrorApi(error, "Error al cargar elecciones");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const loadResultados = async (id) => {
+  const loadResultados = useCallback(async (id) => {
+    if (redirectingRef.current || loadedResultRef.current === id) return;
+    loadedResultRef.current = id;
     try {
       setLoading(true);
       const res = await getResultadosEleccion(id);
       setResultados(res.data?.data || res.data);
     } catch (error) {
-      manejarErrorApi(error, "Error al cargar resultados");
       setResultados(null);
+      if (error?.response?.status === 403) {
+        redirectingRef.current = true;
+        const message = error?.response?.data?.message || "No puedes acceder a resultados de otro país.";
+        manejarErrorApi({ response: { data: { message } } }, message);
+        navigate("/admin/estadisticas", { replace: true });
+      } else {
+        manejarErrorApi(error, "Error al cargar resultados");
+      }
     } finally {
       setLoading(false);
     }
-  };
+  }, [navigate]);
+
+  const loadElecciones = useCallback(async () => {
+    try {
+      setLoading(true);
+      const res = await getElecciones();
+      const lista = res.data?.data || res.data || [];
+      setElecciones(Array.isArray(lista) ? lista : []);
+
+      if (idEleccion) {
+        const perteneceAlPais = lista.some((eleccion) => eleccion._id === idEleccion);
+        if (!perteneceAlPais) {
+          redirectingRef.current = true;
+          manejarErrorApi(
+            { response: { data: { message: "Esta elección no corresponde al país de tu cuenta." } } },
+            "Esta elección no corresponde al país de tu cuenta.",
+          );
+          navigate("/admin/estadisticas", { replace: true });
+          return;
+        }
+        await loadResultados(idEleccion);
+      }
+    } catch (error) {
+      manejarErrorApi(error, "Error al cargar elecciones");
+      if (error?.response?.status === 403) {
+        redirectingRef.current = true;
+        navigate("/admin/estadisticas", { replace: true });
+      }
+    } finally {
+      if (!idEleccion) setLoading(false);
+    }
+  }, [idEleccion, loadResultados, navigate]);
+
+  useEffect(() => {
+    redirectingRef.current = false;
+    if (!idEleccion) loadedResultRef.current = null;
+    loadElecciones();
+  }, [idEleccion, loadElecciones]);
 
   const formatDate = (dateString) => {
     if (!dateString) return "-";
@@ -141,12 +172,9 @@ const EstadisticasAdmin = () => {
 
   const getBorderByEstado = (eleccion) => {
     const estado = getEstadoEleccion(eleccion);
-    if (estado === "activa")
-      return "!border-2 !border-green-400 dark:!border-green-600";
-    if (estado === "finalizada")
-      return "!border-2 !border-red-400 dark:!border-red-600";
-    if (estado === "proxima")
-      return "!border-2 !border-blue-400 dark:!border-blue-500";
+    if (estado === "activa") return "!border-2 !border-green-400 dark:!border-green-600";
+    if (estado === "finalizada") return "!border-2 !border-red-400 dark:!border-red-600";
+    if (estado === "proxima") return "!border-2 !border-blue-400 dark:!border-blue-500";
     return "!border-2 !border-gray-300 dark:!border-gray-600";
   };
 
@@ -160,12 +188,9 @@ const EstadisticasAdmin = () => {
 
   const getButtonByEstado = (eleccion) => {
     const estado = getEstadoEleccion(eleccion);
-    if (estado === "activa")
-      return "!bg-green-600 hover:!bg-green-700 dark:!bg-green-800 dark:hover:!bg-green-700";
-    if (estado === "finalizada")
-      return "!bg-red-600 hover:!bg-red-700 dark:!bg-red-800 dark:hover:!bg-red-700";
-    if (estado === "proxima")
-      return "!bg-blue-600 hover:!bg-blue-700 dark:!bg-blue-800 dark:hover:!bg-blue-700";
+    if (estado === "activa") return "!bg-green-600 hover:!bg-green-700 dark:!bg-green-800 dark:hover:!bg-green-700";
+    if (estado === "finalizada") return "!bg-red-600 hover:!bg-red-700 dark:!bg-red-800 dark:hover:!bg-red-700";
+    if (estado === "proxima") return "!bg-blue-600 hover:!bg-blue-700 dark:!bg-blue-800 dark:hover:!bg-blue-700";
     return "!bg-gray-500 hover:!bg-gray-600 dark:!bg-gray-600 dark:hover:!bg-gray-700";
   };
 
@@ -301,6 +326,7 @@ const EstadisticasAdmin = () => {
                   <div className="text-sm text-gray-500 dark:text-gray-300 mb-4">
                     <p>Inicio: {formatDate(eleccion.fechaInicio)}</p>
                     <p>Fin: {formatDate(eleccion.fechaFin)}</p>
+                    <p>País: {eleccion.pais || eleccion.paisPrincipal || user?.pais || "-"}</p>
                   </div>
                   <Button
                     variant="primary"
@@ -320,18 +346,18 @@ const EstadisticasAdmin = () => {
 
       {idEleccion && resultados && (
         <div className="space-y-3">
-          <div className="bg-blue-400/20 dark:bg-blue-600/40 border border-slate-200 dark:border-slate-700 rounded-2xl overflow-hidden">
+          <div className="bg-white dark:bg-blue-900/20 border border-slate-200 dark:border-slate-700 rounded-2xl overflow-hidden">
             {/* Header */}
             <div className="flex items-center justify-between px-3 py-2 border-b border-slate-200 dark:border-slate-700">
               {/* <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-700"> */}
               <h2 className="text-lg font-bold text-black dark:text-white">
                 {resultados.eleccion?.titulo}
               </h2>
-              <div className="flex items-center gap-2 bg-purple-200 dark:bg-purple-700 border border-purple-400 dark:border-purple-400 text-purple-800 dark:text-purple-100 px-3 py-1.5 rounded-lg w-fit">
+              <div className="flex items-center gap-2 bg-blue-100 dark:bg-blue-900/20 border border-blue-500 dark:border-blue-600 text-blue-800 dark:text-blue-100 px-3 py-1.5 rounded-lg w-fit">
                 <Users className="w-4 h-4" />
                 <div>
                   <p className="text-xs font-medium">Total Votantes</p>
-                  <p className="text-purple-800 dark:text-purple-100 font-bold leading-tight">
+                  <p className="text-blue-800 dark:text-blue-100 font-bold leading-tight">
                     {resultados.eleccion?.totalVotantes}
                   </p>
                 </div>
@@ -423,7 +449,7 @@ const EstadisticasAdmin = () => {
             <div className="px-3 py-1.5">
               {/* <div className="px-6 py-3"> */}
               <div className="overflow-x-auto rounded-xl">
-                <div className="bg-cyan-300 dark:bg-cyan-800 border border-cyan-500 dark:border-cyan-600 rounded-xl overflow-hidden min-w-[500px]">
+                <div className="bg-white dark:bg-blue-900/20 rounded-xl overflow-hidden min-w-[500px]">
                   <table className="w-full text-xs">
                     <thead>
                       <tr className="border-b border-cyan-500 dark:border-cyan-600">

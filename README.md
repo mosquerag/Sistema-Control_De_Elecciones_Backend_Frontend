@@ -36,6 +36,8 @@ VoteSecure es una aplicación web full-stack que permite la gestión completa de
 - Notificaciones en panel de administración
 - Autenticación con Google OAuth 2.0 (configurable)
 - Modo oscuro / claro con persistencia
+- Internacionalización ES/EN con idioma persistido
+- Interfaz accesible con componentes reutilizables
 - Encuestas de satisfacción públicas
 - Diseño completamente responsivo
 
@@ -87,7 +89,6 @@ VoteSecure es una aplicación web full-stack que permite la gestión completa de
 ```
 proyecto/
 ├── README.md # Este archivo
-├── CHANGELOG.md # Historial de versiones
 ├── CONTRIBUTING.md # Guía de contribución
 │
 ├── docs/
@@ -106,9 +107,6 @@ proyecto/
 │ │
 │ ├── controllers/
 │ │ ├── authController.js
-│ │ ├── authAdmin.js
-│ │ ├── authCiudadano.js
-│ │ ├── authCandidato.js
 │ │ ├── forgotPasswordController.js
 │ │ ├── approvalController.js
 │ │ ├── candidatosController.js
@@ -126,8 +124,7 @@ proyecto/
 │ │ ├── rateLimiter.js
 │ │ ├── sanitize.js
 │ │ ├── checkDuplicateVoto.js
-│ │ ├── normalizarFechas.js
-│ │ └── validateAge.js
+│ │ └── normalizarFechas.js
 │ │
 │ ├── models/
 │ │ ├── Usuario.js
@@ -142,16 +139,12 @@ proyecto/
 │ │
 │ ├── routes/ # Un archivo por recurso (ver backend/README.md)
 │ │
-│ ├── scripts/
-│ │ ├── backup.js # Backup local de colecciones
-│ │ ├── seedDemo.js # Datos de demo
-│ │ └── seedMoreElecciones.js
-│ │
 │ ├── tests/ # Suite de tests (Vitest)
 │ │
 │ └── utils/
 │ ├── db.js # Conexión a MongoDB
 │ └── mailer.js # Envío de correos (Nodemailer)
+│ └── oauthState.js # Estado seguro de Google OAuth
 │
 └── frontend/ # Ver frontend/README.md para detalle completo
 ├── index.html
@@ -168,16 +161,27 @@ proyecto/
 │
 ├── components/
 │ ├── common/ # Componentes de UI reutilizables (Button, Modal, Sidebar, etc.)
-│ └── *.jsx # Componentes de secciones específicas (Hero, EleccionCard, etc.)
+│ └── *.jsx # Componentes de secciones específicas (Hero, Propaganda, etc.)
+│
+├── config/
+│ ├── adminMenu.jsx # Menú lateral compartido del rol admin
+│ └── googleOAuth.js
 │
 ├── context/
 │ ├── AuthContext.jsx
-│ └── ThemeContext.jsx
+│ ├── ThemeContext.jsx
+│ └── CountdownTimer.jsx
 │
 ├── hooks/
 │ ├── useAuth.js
-│ ├── useApi.js
+│ ├── useTheme.js
 │ └── useMobile.js
+│
+├── i18n/
+│ ├── index.js
+│ └── locales/
+│   ├── es.json
+│   └── en.json
 │
 ├── router/
 │ ├── AppRouter.jsx
@@ -332,8 +336,7 @@ VITE_GOOGLE_CLIENT_ID=tu_google_client_id.apps.googleusercontent.com
 ```bash
 npm start          # Iniciar en producción
 npm run dev        # Iniciar en desarrollo (con nodemon)
-npm run seed       # Poblar la base de datos con datos iniciales
-npm run clean      # Limpiar datos de prueba
+npm test           # Correr la suite de tests (Vitest)
 ```
 
 ### Frontend
@@ -607,11 +610,18 @@ JWT_SECRET=secreto_muy_largo_minimo_64_caracteres_aleatorios
 JWT_REFRESH_SECRET=otro_secreto_muy_largo_diferente_al_anterior
 SESSION_SECRET=tercer_secreto_para_sesiones
 FRONTEND_URL=https://tu-dominio-frontend.com
+CORS=https://tu-dominio-frontend.com
 ALLOWED_ORIGINS=https://tu-dominio-frontend.com
+GOOGLE_CLIENT_ID=tu_client_id.apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=tu_client_secret
+GOOGLE_CALLBACK_URL=https://tu-dominio-backend.com/api/auth/google/callback
+EMAIL_USER=correo@tu-dominio.com
+EMAIL_APP_PASSWORD=contraseña_de_aplicacion
 PORT=4000
 
 # Frontend
 VITE_API_URL=https://tu-dominio-backend.com
+VITE_GOOGLE_CLIENT_ID=tu_client_id.apps.googleusercontent.com
 ```
 
 ### 2. Build del frontend
@@ -628,35 +638,48 @@ Las cookies ya están configuradas para producción automáticamente cuando `NOD
 - `secure: true` — Solo se envían por HTTPS
 - `sameSite: 'none'` — Necesario para cookies cross-domain
 - Expiración reducida a 15 minutos para access tokens
+- Las cookies JWT usan `httpOnly` y no están disponibles desde JavaScript
 
 ### 4. Google OAuth en producción
 
-1. En Google Cloud Console, añadir el dominio de producción a los orígenes autorizados
-2. Añadir la URL de callback de producción: `https://tu-backend.com/api/auth/google/callback`
-3. Actualizar `GOOGLE_CALLBACK_URL` en `.env` del backend
+1. En Google Cloud Console, añadir `https://tu-dominio-frontend.com` a los Authorized JavaScript origins
+2. Añadir `https://tu-dominio-backend.com/api/auth/google/callback` a los Authorized redirect URIs
+3. Configurar `GOOGLE_CALLBACK_URL` con la misma URL exacta en el backend
+4. Configurar `VITE_GOOGLE_CLIENT_ID` y `VITE_API_URL` en Vercel
+5. Configurar `FRONTEND_URL`, `CORS`, `ALLOWED_ORIGINS` y los secretos OAuth en el backend
 
 ### 5. MongoDB Atlas
 
-- Configurar IP Whitelist en MongoDB Atlas (o usar `0.0.0.0/0` con credenciales fuertes)
-- Asegurarse de que el usuario de BD tenga solo los permisos necesarios (no usar `admin`)
+- Crear el usuario de aplicación con permisos limitados a la base de datos VoteSecure
+- Configurar Network Access y permitir únicamente los rangos necesarios del proveedor de hosting
+- Usar `mongodb+srv://` en `MONGO`
+- No almacenar la cadena real de conexión en el repositorio
+
+### 6. Despliegue recomendado
+
+- Frontend: Vercel. La salida es `frontend/dist/`
+- Backend: Render o Heroku. Arranque con `npm start`
+- Base de datos: MongoDB Atlas
+- Antes de publicar: activar `NODE_ENV=production`, HTTPS y todas las variables anteriores
+- Después de publicar: comprobar `/api/health`, login tradicional, Google OAuth, refresco de sesión, logout y CORS
 
 ---
 
 ## ⚠️ Problemas Conocidos y Soluciones
 
-### Google OAuth no funciona correctamente
+### Google OAuth
 
-**Problema**: El flujo de Google OAuth redirige correctamente pero el usuario no queda autenticado.
+Google OAuth requiere credenciales válidas y una callback URL coincidente.
+Las cuentas nuevas creadas con Google quedan pendientes de aprobación y reciben rol `ciudadano`;
+no reciben automáticamente privilegios de administrador.
 
-**Causa**: Google OAuth para ciudadanos y candidatos requiere que los usuarios estén aprobados por un admin antes de poder iniciar sesión.
+Si las credenciales no están configuradas, el backend mantiene arranque controlado y muestra
+un error claro al intentar usar el flujo OAuth.
 
-**Solución**: Por ahora, se recomienda **desactivar Google OAuth en producción** (`allowGoogleLogin={false}`) hasta implementar un flujo de aprobación automática. Los administradores solo pueden crear cuentas manualmente.
+### Rutas del router y constantes
 
-### Inconsistencia en rutas del router vs constants.js
-
-**Problema**: Las rutas definidas en `AppRouter.jsx` (ej. `/loginadmin`) no coinciden con las constantes en `constants.js` (ej. `LOGIN_ADMIN: '/login/admin'`).
-
-**Solución aplicada**: Usar siempre las constantes de `constants.js` en los componentes. Las rutas del router deben actualizarse para coincidir con las constantes.
+Las rutas principales deben mantenerse coincidentes entre `AppRouter.jsx` y `constants.js`.
+La ruta actual de acceso administrativo es `/loginadmin`.
 
 ### Cookie `secure` en desarrollo
 

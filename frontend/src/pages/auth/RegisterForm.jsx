@@ -5,14 +5,14 @@ import Input from "@/components/common/Input";
 import Label from "@/components/common/Label";
 import ThemeToggle from "@/components/ThemeToggle";
 import { getEleccionesActivas } from "@/api/elecciones";
+import { getPaises } from "@/api/paises";
 import { mostrarAlerta, toastExito, toastAdvertencia } from "@/utils/alertas";
 import ImageUpload from "@/components/common/ImageUpload";
-import { Crown } from "lucide-react";
+import { AlertCircle, Crown } from "lucide-react";
 import { Country, State, City } from "country-state-city";
 import PhoneInput, { isValidPhoneNumber } from "react-phone-number-input";
 import flags from "react-phone-number-input/flags";
 import "react-phone-number-input/style.css";
-
 const VALIDATORS = {
   nombre: (v) => {
     if (!v || v.trim().length < 3)
@@ -23,7 +23,7 @@ const VALIDATORS = {
   },
   cedula: (v) => {
     if (!v) return "La cédula es obligatoria";
-    if (!/^\d{11}$/.test(v.trim()))
+    if (!/^\d{11}$/.test(String(v).replace(/\D/g, "")))
       return "La cédula debe tener exactamente 11 dígitos numéricos";
     return null;
   },
@@ -35,7 +35,7 @@ const VALIDATORS = {
   },
   password: (v) => {
     if (!v) return "La contraseña es obligatoria";
-    if (v.length < 6) return "La contraseña debe tener al menos 6 caracteres";
+    if (v.length < 8) return "La contraseña debe tener al menos 8 caracteres";
     if (v.length > 128) return "La contraseña no puede exceder 128 caracteres";
     return null;
   },
@@ -113,7 +113,6 @@ const RegisterForm = ({
   userType,
   registerFunction,
   showBackButton = true,
-  allowGoogleLogin = false,
   isModal = false,
   onSuccess,
   onCancel,
@@ -123,14 +122,12 @@ const RegisterForm = ({
   const [formData, setFormData] = useState({});
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
-  const [previewImg, setPreviewImg] = useState(null);
   const [elecciones, setElecciones] = useState([]);
+  const [eleccionesLoading, setEleccionesLoading] = useState(false);
 
   const [paises, setPaises] = useState([]);
   const [provincias, setProvincias] = useState([]);
-  const [ciudades, setCiudades] = useState([]);
-  const [paisSel, setPaisSel] = useState("");
-  const [provinciaSel, setProvSel] = useState("");
+  const [paisSel, setPaisSel] = useState("CO");
 
   const [paisDropdownOpen, setPaisDropdownOpen] = useState(false);
   const [paisSearchTerm, setPaisSearchTerm] = useState("");
@@ -148,9 +145,10 @@ const RegisterForm = ({
     config.fields?.forEach((f) => {
       initial[f.name] = "";
     });
+    // País predeterminado: Colombia (CO)
+    initial.pais = initial.pais || "Colombia";
     setFormData(initial);
     setErrors({});
-    setPreviewImg(null);
   }, [config]);
 
   useEffect(() => {
@@ -158,17 +156,85 @@ const RegisterForm = ({
       (f) => f.type === "select-elecciones",
     );
     if (!hasEleccionField) return;
-    getEleccionesActivas()
-      // .then((res) => setElecciones(res.data || []))
+    if (!formData.pais) {
+      setElecciones([]);
+      return;
+    }
+
+    let cancelled = false;
+    setElecciones([]);
+    setEleccionesLoading(true);
+    getEleccionesActivas({ pais: formData.pais, modo: "postulacion" })
       .then((res) => {
+        if (cancelled) return;
         const data = res.data?.data || res.data || [];
         setElecciones(Array.isArray(data) ? data : []);
       })
-      .catch(() => setElecciones([]));
-  }, [config]);
+      .catch(() => {
+        if (!cancelled) setElecciones([]);
+      })
+      .finally(() => {
+        if (!cancelled) setEleccionesLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [config, formData.pais]);
+
+  const eleccionesDisponibles = elecciones.filter((e) => {
+    if (!formData.pais) return true;
+    const paisEleccion = e.pais || e.paisPrincipal;
+    return String(paisEleccion || "").trim().toLowerCase() === String(formData.pais).trim().toLowerCase();
+  });
 
   useEffect(() => {
-    setPaises(Country.getAllCountries());
+    const cargarPaises = async () => {
+      try {
+        const res = await getPaises();
+        const data = res.data?.data || res.data || [];
+        if (Array.isArray(data) && data.length > 0) {
+          const normalizados = data
+            .map((p) => ({
+              name: p.nombre,
+              isoCode: String(p.codigo || "").toUpperCase(),
+            }))
+            .filter((p) => p.name && p.isoCode);
+          normalizados.sort((a, b) => {
+            if (a.isoCode === "CO") return -1;
+            if (b.isoCode === "CO") return 1;
+            return a.name.localeCompare(b.name, "es");
+          });
+          setPaises(normalizados);
+          const colombia = normalizados.find((p) => p.isoCode === "CO") || normalizados[0];
+          if (colombia) {
+            setPaisSel(colombia.isoCode);
+            setProvincias(State.getStatesOfCountry(colombia.isoCode));
+            setFormData((prev) => ({ ...prev, pais: colombia.name }));
+          }
+          return;
+        }
+      } catch {
+        // fallback local
+      }
+      const fallback = Country.getAllCountries().map((p) => ({
+        name: p.name,
+        isoCode: p.isoCode,
+      }));
+      fallback.sort((a, b) => {
+        if (a.isoCode === "CO") return -1;
+        if (b.isoCode === "CO") return 1;
+        return a.name.localeCompare(b.name, "es");
+      });
+      setPaises(fallback);
+      const colombia = fallback.find((p) => p.isoCode === "CO") || fallback[0];
+      if (colombia) {
+        setPaisSel(colombia.isoCode);
+        setProvincias(State.getStatesOfCountry(colombia.isoCode));
+        setFormData((prev) => ({ ...prev, pais: colombia.name }));
+      }
+    };
+    cargarPaises();
   }, []);
 
   useEffect(() => {
@@ -194,7 +260,6 @@ const RegisterForm = ({
       try {
         const base64 = await imageToBase64(file);
         setFormData((prev) => ({ ...prev, [name]: base64 }));
-        setPreviewImg(base64);
         toastExito("Imagen cargada correctamente");
       } catch (err) {
         toastAdvertencia(err.message);
@@ -218,6 +283,13 @@ const RegisterForm = ({
         if (field.required && !formData[field.name]) {
           newErrors[field.name] = "La foto de perfil es obligatoria";
           if (!firstError) firstError = newErrors[field.name];
+        }
+        continue;
+      }
+      if (field.type === "select-pais-ciudad") {
+        if (field.required && !formData.pais) {
+          newErrors.pais = "Debes seleccionar un país";
+          if (!firstError) firstError = newErrors.pais;
         }
         continue;
       }
@@ -259,7 +331,11 @@ const RegisterForm = ({
     setLoading(true);
     try {
       const dataToSend = { ...formData };
+      if (dataToSend.cedula) {
+        dataToSend.cedula = String(dataToSend.cedula).replace(/\D/g, "");
+      }
       delete dataToSend.confirmPassword;
+      delete dataToSend.idPais;
       Object.keys(dataToSend).forEach((k) => {
         if (typeof dataToSend[k] === "string" && k !== "fotoPerfil") {
           dataToSend[k] = dataToSend[k].trim();
@@ -269,8 +345,12 @@ const RegisterForm = ({
       await registerFunction(dataToSend);
       mostrarAlerta(
         "success",
-        "¡Registro exitoso!",
-        "Tu cuenta ha sido creada. Espera la aprobación de un administrador.",
+        config.id === "admin"
+          ? "Administrador activo"
+          : "¡Registro exitoso!",
+        config.id === "admin"
+          ? "Tu cuenta de administrador ya está activa. Puedes iniciar sesión inmediatamente."
+          : "Tu cuenta ha sido creada. Espera la aprobación de un administrador.",
         3500,
       );
 
@@ -282,10 +362,20 @@ const RegisterForm = ({
         navigate(config.successRoute || "/iniciosesion");
       }, 2000);
     } catch (error) {
+      const status = error?.response?.status;
+      const data = error?.response?.data;
       const mensaje =
-        error?.response?.data?.message ||
+        data?.message ||
         error?.message ||
         "Error al registrarse. Intenta de nuevo.";
+
+      const campo =
+        (status === 400 || status === 409) && data?.field
+          ? data.field
+          : null;
+      if (campo) {
+        setErrors((prev) => ({ ...prev, [campo]: mensaje }));
+      }
       mostrarAlerta("error", "Error al registrarse", mensaje);
     } finally {
       setLoading(false);
@@ -333,7 +423,8 @@ const RegisterForm = ({
               role="alert"
               className="mt-1 text-xs text-red-600 dark:text-red-400"
             >
-              ⚠ {error}
+              <AlertCircle className="w-3.5 h-3.5 inline mr-1" aria-hidden="true" />
+              {error}
             </p>
           )}
         </div>
@@ -357,6 +448,7 @@ const RegisterForm = ({
             onChange={handleChange}
             required={field.required}
             aria-invalid={!!error}
+            disabled={eleccionesLoading}
             className={`w-full px-4 py-2.5 text-sm rounded-xl border transition-all duration-200
               bg-white dark:bg-slate-800
               text-slate-800 dark:text-slate-100
@@ -367,16 +459,22 @@ const RegisterForm = ({
                   : " !border-blue-300 dark:!border-blue-500 !bg-white dark:!bg-slate-700 !text-gray-900 dark:!text-white"
               }`}
           >
-            <option value="">Selecciona una elección </option>
-            {elecciones.map((e) => (
+            <option value="">{eleccionesLoading ? "Cargando elecciones..." : "Selecciona una elección "}</option>
+            {eleccionesDisponibles.map((e) => (
               <option key={e._id} value={e._id}>
                 {e.titulo}
               </option>
             ))}
           </select>
-          {elecciones.length === 0 && (
+          {eleccionesLoading && (
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              Cargando elecciones disponibles para {formData.pais || "el país seleccionado"}...
+            </p>
+          )}
+          {!eleccionesLoading && eleccionesDisponibles.length === 0 && (
             <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">
-              ⚠ No hay elecciones activas disponibles
+              <AlertCircle className="w-3.5 h-3.5 inline mr-1" aria-hidden="true" />
+              No hay elecciones disponibles para postulación en el país seleccionado.
             </p>
           )}
           {error && (
@@ -385,7 +483,8 @@ const RegisterForm = ({
               role="alert"
               className="mt-1 text-xs text-red-600 dark:text-red-400"
             >
-              ⚠ {error}
+              <AlertCircle className="w-3.5 h-3.5 inline mr-1" aria-hidden="true" />
+              {error}
             </p>
           )}
         </div>
@@ -409,7 +508,8 @@ const RegisterForm = ({
               role="alert"
               className="mt-1 text-xs text-red-600 dark:text-red-400"
             >
-              ⚠ {error}
+              <AlertCircle className="w-3.5 h-3.5 inline mr-1" aria-hidden="true" />
+              {error}
             </p>
           )}
         </div>
@@ -486,12 +586,11 @@ const RegisterForm = ({
                       key={p.isoCode}
                       onClick={() => {
                         setPaisSel(p.isoCode);
-                        setProvSel("");
-                        setCiudades([]);
                         setFormData((prev) => ({
                           ...prev,
                           pais: p.name,
                           municipio: "",
+                          idEleccion: "", // al cambiar país, limpiar elección seleccionada
                         }));
                         setProvincias(State.getStatesOfCountry(p.isoCode));
                         setPaisDropdownOpen(false);
@@ -544,7 +643,8 @@ const RegisterForm = ({
                 role="alert"
                 className="mt-1 text-xs text-red-600 dark:text-red-400"
               >
-                ⚠ {errors.municipio}
+                <AlertCircle className="w-3.5 h-3.5 inline mr-1" aria-hidden="true" />
+                {errors.municipio}
               </p>
             )}
           </div>
@@ -564,7 +664,7 @@ const RegisterForm = ({
           </Label>
           <PhoneInput
             international
-            defaultCountry="DO"
+            defaultCountry="CO"
             flags={flags}
             value={formData[field.name] || ""}
             onChange={(value) => {
@@ -579,7 +679,8 @@ const RegisterForm = ({
               role="alert"
               className="mt-1 text-xs text-red-600 dark:text-red-400"
             >
-              ⚠ {error}
+              <AlertCircle className="w-3.5 h-3.5 inline mr-1" aria-hidden="true" />
+              {error}
             </p>
           )}
         </div>
@@ -596,7 +697,7 @@ const RegisterForm = ({
           {field.label}
           {field.required && <span className="text-red-500 ml-1">*</span>}
           {!field.required && (
-            <span className="text-xs text-slate-400 ml-1">(opcional)</span>
+            <span className="text-xs text-slate-400 ml-1">(obligatorio)</span>
           )}
         </Label>
         <Input
@@ -654,7 +755,7 @@ const RegisterForm = ({
   return (
     <div
       className="min-h-screen flex items-center justify-center
-                    bg-gradient-to-br from-blue-100 to-indigo-100   dark:from-blue-900 dark:to-slate-800
+                    bg-gradient-to-br bg-white dark:bg-black
                     px-4 py-8"
     >
       <div className="fixed top-4 right-4 z-50">
@@ -687,12 +788,11 @@ const RegisterForm = ({
         )}
 
         <div
-          className="bg-white dark:bg-slate-900/95
-                       border border-blue-500 dark:border-blue-400
-                        rounded-2xl shadow-xl p-6 md:p-8"
-        >
+          className="bg-white dark:bg-slate-900/95 border border-blue-100 dark:border-blue-950  rounded-2xl shadow-xl p-6 md:p-8"  >
           <div className="text-center mb-8">
-            <div className="text-5xl mb-3">{config.icon}</div>
+            <div className="w-14 h-14 mx-auto mb-3 rounded-2xl bg-blue-100 dark:bg-slate-800 flex items-center justify-center">
+              <config.icon className="w-7 h-7 text-blue-700 dark:text-blue-300" aria-hidden="true" />
+            </div>
             <h1 className="text-2xl md:text-3xl font-bold text-blue-900 dark:text-blue-200 mb-1">
               Registro {config.title}
             </h1>
@@ -704,7 +804,7 @@ const RegisterForm = ({
           </div>
 
           <form onSubmit={handleSubmit} noValidate>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6 items-start">
               {config.fields?.map(renderField)}
             </div>
             <Button

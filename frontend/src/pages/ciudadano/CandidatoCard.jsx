@@ -2,6 +2,7 @@
 import Card from "@/components/common/Card";
 import Button from "@/components/common/Button";
 import Avatar from "../../components/common/Avatar";
+import { Vote } from "lucide-react";
 
 const CandidatoCard = ({ candidato, onVotar }) => {
 
@@ -46,7 +47,8 @@ const CandidatoCard = ({ candidato, onVotar }) => {
             variant="success"
             className="w-full sm:w-auto px-6 py-2 rounded-lg font-semibold text-sm"
           >
-            🗳️ Votar
+            <Vote className="w-4 h-4" aria-hidden="true" />
+            Votar
           </Button>
         </div>
       </div>

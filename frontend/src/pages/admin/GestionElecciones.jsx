@@ -103,11 +103,11 @@ const GestionElecciones = () => {
         />
         <Button
           onClick={handleCreate}
-          variant="success"
+          variant=""
           className="flex items-center gap-2 flex-shrink-0 "
         >
           <Plus className="w-5 h-5" />
-          Nueva Elección
+          Nueva
         </Button>
       </div>
 

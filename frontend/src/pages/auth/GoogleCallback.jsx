@@ -7,7 +7,13 @@ import {
   limpiarURLParametros,
 } from "@/config/googleOAuth";
 import Loader from "@/components/common/Loader";
-import { mostrarAlerta } from "@/utils/alertas";
+import { mostrarAlerta, alertaPerfilPendiente } from "@/utils/alertas";
+
+const RUTA_POR_ROL = {
+  admin: "/admin/dashboard",
+  ciudadano: "/ciudadano/dashboard",
+  candidato: "/candidato/dashboard",
+};
 
 const GoogleCallback = () => {
   const navigate = useNavigate();
@@ -17,6 +23,7 @@ const GoogleCallback = () => {
     const manejarCallback = async () => {
       const errorInfo = extraerErrorDeURL();
       if (errorInfo) {
+        limpiarURLParametros();
         mostrarAlerta("error", "Error de autenticación", errorInfo.message);
         navigate("/loginadmin", { replace: true });
         return;
@@ -27,12 +34,25 @@ const GoogleCallback = () => {
         login(usuario);
         limpiarURLParametros();
 
+        const rutaDestino = RUTA_POR_ROL[usuario.rol] || "/loginadmin";
+
+        // Si Google no entregó datos obligatorios (cédula, país), abrir el
+        // formulario de perfil para completar el registro antes de continuar.
+        if (usuario.perfilPendiente) {
+          await alertaPerfilPendiente(usuario.rol);
+          navigate(rutaDestino, {
+            replace: true,
+            state: { abrirConfiguracion: true },
+          });
+          return;
+        }
+
         mostrarAlerta(
           "success",
           `¡Bienvenido, ${usuario.nombre}!`,
           "Has iniciado sesión con Google",
         );
-        navigate("/admin/dashboard", { replace: true });
+        navigate(rutaDestino, { replace: true });
       } catch (error) {
         mostrarAlerta(
           "error",
@@ -47,7 +67,7 @@ const GoogleCallback = () => {
   }, [navigate, login]);
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 dark:from-slate-900 dark:to-slate-800">
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br bg-white dark:bg-black">
       <div className="text-center">
         <Loader size="lg" />
         <p className="mt-4 text-gray-700 dark:text-gray-300 text-lg font-medium">

@@ -2,6 +2,7 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import Button from "@/components/common/Button";
 import ThemeToggle from "@/components/ThemeToggle";
+import { Crown, UserRound, Medal, Vote } from "lucide-react";
 
 const RegisterSesion = () => {
   const { isAuthenticated, user } = useAuth();
@@ -21,21 +22,21 @@ const RegisterSesion = () => {
     {
       id: "admin",
       title: "Administrador",
-      icon: "👨‍💼",
+      icon: Crown,
       description: "Registro de administradores",
       route: "/registeradmin",
     },
     {
       id: "ciudadano",
       title: "Ciudadano",
-      icon: "👤",
+      icon: UserRound,
       description: "Regístrate para votar",
       route: "/registerciudadano",
     },
     {
       id: "candidato",
       title: "Candidato",
-      icon: "🎖️",
+      icon: Medal,
       description: "Postúlate a una elección",
       route: "/registercandidato",
     },
@@ -45,8 +46,8 @@ const RegisterSesion = () => {
     <div
       className="min-h-screen flex flex-col items-center justify-center
                     px-4 py-10
-                    bg-gradient-to-br from-blue-100 to-indigo-200
-                    dark:from-blue-900 dark:to-slate-800"
+                    bg-gradient-to-br bg-white 
+                    dark:bg-black"
     >
       <div className="fixed top-4 right-4 z-50">
         <ThemeToggle />
@@ -55,7 +56,8 @@ const RegisterSesion = () => {
         {/* <h1 className="text-5xl md:text-6xl font-bold mb-4 text-blue-600">
          */}
         <h1 className="text-4xl md:text-5xl font-bold mb-3 text-blue-600 dark:text-blue-400">
-          🗳️ Registro - Sistema de Votaciones
+          <Vote className="w-8 h-8 inline mr-2" aria-hidden="true" />
+          Registro - Sistema de Votaciones
         </h1>
         {/* <p className="text-2xl text-gray-700 dark:text-gray-300"> */}
         <p className="text-lg text-gray-600 dark:text-gray-300">
@@ -68,10 +70,12 @@ const RegisterSesion = () => {
         {userTypes.map((userType) => (
           <div
             key={userType.id}
-            className="bg-white dark:bg-slate-900/95 border border-blue-500 dark:border-blue-400 rounded-2xl shadow-md 
+            className="bg-white dark:bg-slate-900/95 border border-blue-100 dark:border-blue-950 rounded-2xl shadow-md 
             p-6 hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
             <div className="text-center">
-              <div className="text-5xl mb-4">{userType.icon}</div>
+              <div className="w-14 h-14 mx-auto mb-4 rounded-2xl bg-blue-100 dark:bg-slate-800 flex items-center justify-center">
+                <userType.icon className="w-7 h-7 text-blue-700 dark:text-blue-300" aria-hidden="true" />
+              </div>
               {/* <h3 className="text-2xl font-bold mb-4 text-gray-900 dark:text-gray-200"> */}
               <h3 className="text-xl font-bold mb-2 text-gray-900 dark:text-gray-100">
                 {userType.title}

@@ -1,3 +1,5 @@
+import Voto from "../models/Voto.js";
+
 export const checkDuplicateVoto = async (req, res, next) => {
   try {
     // Validar que exista el usuario autenticado
@@ -22,13 +24,6 @@ export const checkDuplicateVoto = async (req, res, next) => {
       });
     }
 
-    // Log para debugging (solo en desarrollo)
-    if (process.env.DEBUG_MODE === 'true') {
-      console.log('🔍 Verificando voto duplicado:');
-      console.log('   Ciudadano:', idCiudadano);
-      console.log('   Elección:', idEleccion);
-    }
-
     // Buscar si ya existe un voto
     const votoExistente = await Voto.findOne({
       idCiudadano,
@@ -37,11 +32,6 @@ export const checkDuplicateVoto = async (req, res, next) => {
 
     // Si ya votó, bloquear
     if (votoExistente) {
-      console.log('⚠️ Intento de voto duplicado detectado:');
-      console.log('   Ciudadano:', idCiudadano);
-      console.log('   Elección:', idEleccion);
-      console.log('   Fecha del voto anterior:', votoExistente.fechaVoto);
-
       return res.status(400).json({
         success: false,
         message: 'Ya has votado en esta elección.',
@@ -53,18 +43,13 @@ export const checkDuplicateVoto = async (req, res, next) => {
       });
     }
 
-    // Si no ha votado, permitir continuar
-    if (process.env.DEBUG_MODE === 'true') {
-      console.log('✅ Voto permitido - No hay duplicados');
-    }
-
     next();
   } catch (error) {
-    console.error('❌ Error en checkDuplicateVoto:', error);
+    console.error('❌ Error en checkDuplicateVoto:', error.message);
     res.status(500).json({
       success: false,
       message: 'Error al verificar voto duplicado.',
-      error: error.message,
+      error: 'SERVER_ERROR',
     });
   }
 };

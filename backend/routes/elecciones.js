@@ -9,7 +9,7 @@ import {
   desactivarEleccion,
   getEleccionesCiudadano,
 } from '../controllers/eleccionesController.js';
-import { verifyToken, verifyAdmin } from '../middlewares/verifyToken.js';
+import { verifyToken, verifyTokenOptional, verifyAdmin } from '../middlewares/verifyToken.js';
 import { normalizarFechasEleccion } from '../middlewares/normalizarFechas.js';
 
 const router = express.Router();
@@ -23,14 +23,14 @@ const router = express.Router();
  * @description Obtener todas las elecciones
  * @access Público
  */
-router.get('/', getElecciones);
+router.get('/', verifyToken, getElecciones);
 
 /**
  * @route GET /api/elecciones/activas
- * @description Obtener solo elecciones activas
- * @access Público
+ * @description Obtener elecciones activas (público; filtra por país explícito o por sesión si existe)
+ * @access Público (token opcional)
  */
-router.get('/activas', getEleccionesActivas);
+router.get('/activas', verifyTokenOptional, getEleccionesActivas);
 
 router.get('/ciudadano', verifyToken, getEleccionesCiudadano);
 
@@ -39,7 +39,7 @@ router.get('/ciudadano', verifyToken, getEleccionesCiudadano);
  * @description Obtener elección por ID
  * @access Público
  */
-router.get('/:id', getEleccionById);
+router.get('/:id', verifyToken, getEleccionById);
 
 // ═══════════════════════════════════════════════════════════════════════
 // RUTAS SOLO ADMIN

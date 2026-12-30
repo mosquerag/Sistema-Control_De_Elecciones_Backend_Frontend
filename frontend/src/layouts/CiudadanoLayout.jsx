@@ -12,13 +12,13 @@ const sidebarMenuItems = [
   },
   {
     id: "eleccionesActivas",
-    label: "Elecciones Activas",
+    label: "Elecciones activas",
     icon: <Vote className="w-5 h-5 flex-shrink-0" />,
     route: ROUTES.ELECCIONES_ACTIVAS,
   },
   {
     id: "historialVotos",
-    label: "Historial de Votos",
+    label: "Historial de votos",
     icon: <Users className="w-5 h-5 flex-shrink-0" />,
     route: ROUTES.HISTORIAL_VOTOS,
   },
@@ -26,7 +26,7 @@ const sidebarMenuItems = [
     id: "ayuda",
     label: "Ayuda",
     icon: <HelpCircle className="w-5 h-5 flex-shrink-0" />,
-    route: ROUTES.AYUDA_CIUDADANO
+    route: ROUTES.AYUDA_CIUDADANO,
   },
 ];
 

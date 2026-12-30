@@ -68,14 +68,13 @@ Colecciones de soporte: notificaciones del panel admin, encuestas de satisfacci�
 
 ## Backups
 
-- El script `npm run backup` genera un dump local de las colecciones.
-- **Regla crítica**: la carpeta de salida nunca debe commitearse a Git — está en `.gitignore` (ver el incidente documentado en `CHANGELOG.md` v3.1.0).
+- Genera un dump local de las colecciones con `mongodump` o la herramienta de tu proveedor de MongoDB (no hay un script de backup en el repositorio).
+- **Regla crítica**: la carpeta de salida nunca debe commitearse a Git — está en `.gitignore`.
 - Guarda los backups fuera del repositorio, en almacenamiento cifrado o con acceso restringido.
 
 ## Migraciones / cambios de esquema
 
 Este proyecto no usa una herramienta de migraciones formal. Al modificar un modelo:
 1. Actualiza el archivo en `backend/models/`.
-2. Si el cambio afecta documentos existentes, escribe un script puntual en `backend/scripts/`.
-3. Documenta el cambio en `CHANGELOG.md`.
-4. Actualiza este archivo para reflejar el nuevo esquema.
+2. Si el cambio afecta documentos existentes, documenta los pasos para actualizarlos.
+3. Actualiza este archivo para reflejar el nuevo esquema.

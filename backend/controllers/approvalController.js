@@ -1,20 +1,41 @@
 import Usuario from "../models/Usuario.js";
 import Notificacion from "../models/Notificacion.js";
 import Log from "../models/Log.js";
+import { getAdminCountry, isGlobalAdmin, countryMismatch, normalizeCountry } from "../utils/countryScope.js";
+const ensureSameCountryUser = (req, res, targetUser, action = "gestionar") => {
+  if (!req.user || req.user.rol !== "admin" || isGlobalAdmin(req.user)) return true;
+  const adminCountry = getAdminCountry(req.user);
+  if (!adminCountry) {
+    res.status(403).json({ success: false, message: "Tu cuenta de administrador no tiene un país asignado.", error: "ADMIN_COUNTRY_REQUIRED" });
+    return false;
+  }
+  if (normalizeCountry(targetUser?.pais) !== normalizeCountry(adminCountry)) {
+    countryMismatch(res, `No puedes ${action} usuarios de otro país.`);
+    return false;
+  }
+  return true;
+};
 
-const isProduction = process.env.NODE_ENV === "production";
 
 // ── Listado ───────────────────────────────────────────────────────────
 
 export const obtenerPendientes = async (req, res) => {
   try {
-    const { tipo = "todos", page = 1, limit = 20 } = req.query;
+    const { tipo = "todos", page = 1, limit = 20, pais } = req.query;
     const query = { estado: "pendiente_aprobacion" };
 
     if (tipo !== "todos") {
       query.rol = tipo;
     } else {
       query.rol = { $in: ["ciudadano", "candidato"] };
+    }
+
+    if (req.user?.rol === "admin" && !isGlobalAdmin(req.user)) {
+      const adminCountry = getAdminCountry(req.user);
+      if (!adminCountry) return res.status(403).json({ success: false, message: "Tu cuenta de administrador no tiene un país asignado.", error: "ADMIN_COUNTRY_REQUIRED" });
+      query.pais = adminCountry;
+    } else if (req.user?.rol === "admin" && isGlobalAdmin(req.user) && pais) {
+      query.pais = String(pais).trim();
     }
 
     const skip = (Number(page) - 1) * Number(limit);
@@ -42,16 +63,62 @@ export const obtenerPendientes = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Error al obtener usuarios pendientes.",
-      error: isProduction ? "SERVER_ERROR" : error.message,
+      error: "SERVER_ERROR",
     });
   }
 };
 
+const getCountryUserIds = async (adminCountry) => {
+  const users = await Usuario.find({ pais: adminCountry }).select("_id");
+  return users.map((u) => u._id);
+};
+
+const buildCountryNotifQuery = async (country) => {
+  const ownerIds = await getCountryUserIds(country);
+  return {
+    $or: [
+      { pais: country },
+      { pais: { $in: [null, ""] }, idUsuario: { $in: ownerIds } },
+      { pais: { $exists: false }, idUsuario: { $in: ownerIds } },
+    ],
+  };
+};
+
+const notifBelongsToCountry = async (notif, country) => {
+  if (!notif) return false;
+  if (notif.pais) return normalizeCountry(notif.pais) === normalizeCountry(country);
+  const owner = await Usuario.findById(notif.idUsuario).select("pais");
+  return normalizeCountry(owner?.pais) === normalizeCountry(country);
+};
+
+const ensureNotifAccess = async (req, res, notif, action = "gestionar esta notificación") => {
+  if (isGlobalAdmin(req.user)) return true;
+  const adminCountry = getAdminCountry(req.user);
+  if (!adminCountry) {
+    res.status(403).json({ success: false, message: "Tu cuenta de administrador no tiene un país asignado.", error: "ADMIN_COUNTRY_REQUIRED" });
+    return false;
+  }
+  const ok = await notifBelongsToCountry(notif, adminCountry);
+  if (!ok) {
+    countryMismatch(res, `No puedes ${action} de otro país.`);
+    return false;
+  }
+  return true;
+};
+
 export const obtenerNotificaciones = async (req, res) => {
   try {
-    const { soloNoLeidas } = req.query;
-    const query =
-      soloNoLeidas === "true" ? { visible: true, procesada: false } : {};
+    const { soloNoLeidas, pais } = req.query;
+    const base = soloNoLeidas === "true" ? { visible: true, procesada: false } : {};
+    let query = { ...base };
+
+    if (req.user?.rol === "admin" && !isGlobalAdmin(req.user)) {
+      const adminCountry = getAdminCountry(req.user);
+      if (!adminCountry) return res.status(403).json({ success: false, message: "Tu cuenta de administrador no tiene un país asignado.", error: "ADMIN_COUNTRY_REQUIRED" });
+      query = { $and: [base, await buildCountryNotifQuery(adminCountry)] };
+    } else if (req.user?.rol === "admin" && isGlobalAdmin(req.user) && pais) {
+      query = { $and: [base, await buildCountryNotifQuery(String(pais).trim())] };
+    }
 
     const notificaciones = await Notificacion.find(query)
       .sort({ createdAt: -1 })
@@ -63,21 +130,30 @@ export const obtenerNotificaciones = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Error al obtener notificaciones.",
-      error: isProduction ? "SERVER_ERROR" : error.message,
+      error: "SERVER_ERROR",
     });
   }
 };
 
 export const obtenerEstadisticasAprobacion = async (req, res) => {
   try {
+    const scope = {};
+    if (req.user?.rol === "admin" && !isGlobalAdmin(req.user)) {
+      const adminCountry = getAdminCountry(req.user);
+      if (!adminCountry) return res.status(403).json({ success: false, message: "Tu cuenta de administrador no tiene un país asignado.", error: "ADMIN_COUNTRY_REQUIRED" });
+      scope.pais = adminCountry;
+    } else if (req.user?.rol === "admin" && isGlobalAdmin(req.user) && req.query.pais) {
+      scope.pais = String(req.query.pais).trim();
+    }
     const [pendientes, aprobados, rechazados, bloqueados] = await Promise.all([
       Usuario.countDocuments({
         estado: "pendiente_aprobacion",
         rol: { $in: ["ciudadano", "candidato"] },
+        ...scope,
       }),
-      Usuario.countDocuments({ estado: "activo" }),
-      Usuario.countDocuments({ estado: "rechazado" }),
-      Usuario.countDocuments({ estado: "bloqueado" }),
+      Usuario.countDocuments({ estado: "activo", ...scope }),
+      Usuario.countDocuments({ estado: "rechazado", ...scope }),
+      Usuario.countDocuments({ estado: "bloqueado", ...scope }),
     ]);
 
     return res.status(200).json({
@@ -89,7 +165,7 @@ export const obtenerEstadisticasAprobacion = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Error al obtener estadísticas.",
-      error: isProduction ? "SERVER_ERROR" : error.message,
+      error: "SERVER_ERROR",
     });
   }
 };
@@ -99,7 +175,17 @@ export const obtenerEstadisticasAprobacion = async (req, res) => {
 export const aprobarUsuario = async (req, res) => {
   try {
     const { id } = req.params;
-    console.log('id aprobando usuario', id)
+    const existente = await Usuario.findById(id);
+    if (!existente) {
+      return res.status(404).json({ success: false, message: "Usuario no encontrado", error: "NOT_FOUND" });
+    }
+    if (req.user?.rol === "admin" && !isGlobalAdmin(req.user)) {
+      const adminCountry = getAdminCountry(req.user);
+      if (!adminCountry) return res.status(403).json({ success: false, message: "Tu cuenta de administrador no tiene un país asignado.", error: "ADMIN_COUNTRY_REQUIRED" });
+      if (normalizeCountry(existente.pais) !== normalizeCountry(adminCountry)) {
+        return countryMismatch(res, "No puedes aprobar usuarios de otro país.");
+      }
+    }
 
     const usuario = await Usuario.findByIdAndUpdate(
       id,
@@ -120,13 +206,7 @@ export const aprobarUsuario = async (req, res) => {
     ).select("-password");
 
     if (!usuario) {
-      return res
-        .status(404)
-        .json({
-          success: false,
-          message: "Usuario no encontrado",
-          error: "NOT_FOUND",
-        });
+      return res.status(404).json({ success: false, message: "Usuario no encontrado", error: "NOT_FOUND" });
     }
 
     // Marcar notificaciones del usuario como procesadas
@@ -145,7 +225,7 @@ export const aprobarUsuario = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Error al aprobar usuario.",
-      error: isProduction ? "SERVER_ERROR" : error.message,
+      error: "SERVER_ERROR",
     });
   }
 };
@@ -153,19 +233,13 @@ export const aprobarUsuario = async (req, res) => {
 export const rechazarUsuario = async (req, res) => {
   try {
     const { id } = req.params;
-    console.log("Rechazando usuario:", id);
     const { motivo = "No especificado" } = req.body;
 
     const usuario = await Usuario.findById(id);
     if (!usuario) {
-      return res
-        .status(404)
-        .json({
-          success: false,
-          message: "Usuario no encontrado",
-          error: "NOT_FOUND",
-        });
+      return res.status(404).json({ success: false, message: "Usuario no encontrado", error: "NOT_FOUND" });
     }
+    if (!ensureSameCountryUser(req, res, usuario, "rechazar")) return;
 
     const datosUsuario = {
       nombre: usuario.nombre,
@@ -175,7 +249,6 @@ export const rechazarUsuario = async (req, res) => {
     };
 
     await Usuario.findByIdAndDelete(id);
-     console.log("Usuario rechazado (soft delete):", datosUsuario.nombre);
 
     await Notificacion.deleteMany({ idUsuario: id }).catch(() => {});
 
@@ -207,7 +280,7 @@ export const rechazarUsuario = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Error al rechazar usuario.",
-      error: isProduction ? "SERVER_ERROR" : error.message,
+      error: "SERVER_ERROR",
     });
   }
 };
@@ -218,6 +291,12 @@ export const bloquearUsuario = async (req, res) => {
   try {
     const { id } = req.params;
     const { motivo = "No especificado" } = req.body;
+
+    const existente = await Usuario.findById(id);
+    if (!existente) {
+      return res.status(404).json({ success: false, message: "Usuario no encontrado", error: "NOT_FOUND" });
+    }
+    if (!ensureSameCountryUser(req, res, existente, "bloquear")) return;
 
     const usuario = await Usuario.findByIdAndUpdate(
       id,
@@ -235,16 +314,6 @@ export const bloquearUsuario = async (req, res) => {
       { new: true },
     ).select("-password");
 
-    if (!usuario) {
-      return res
-        .status(404)
-        .json({
-          success: false,
-          message: "Usuario no encontrado",
-          error: "NOT_FOUND",
-        });
-    }
-
     return res.status(200).json({
       success: true,
       message: `Usuario ${usuario.nombre} bloqueado.`,
@@ -255,7 +324,7 @@ export const bloquearUsuario = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Error al bloquear usuario.",
-      error: isProduction ? "SERVER_ERROR" : error.message,
+      error: "SERVER_ERROR",
     });
   }
 };
@@ -263,6 +332,11 @@ export const bloquearUsuario = async (req, res) => {
 export const desbloquearUsuario = async (req, res) => {
   try {
     const { id } = req.params;
+    const existente = await Usuario.findById(id);
+    if (!existente) {
+      return res.status(404).json({ success: false, message: "Usuario no encontrado", error: "NOT_FOUND" });
+    }
+    if (!ensureSameCountryUser(req, res, existente, "desbloquear")) return;
 
     const usuario = await Usuario.findByIdAndUpdate(
       id,
@@ -270,66 +344,34 @@ export const desbloquearUsuario = async (req, res) => {
         estado: "activo",
         activo: true,
         $push: {
-          historicoEstados: {
-            estado: "activo",
-            fecha: new Date(),
-            adminId: req.user._id,
-          },
+          historicoEstados: { estado: "activo", fecha: new Date(), adminId: req.user._id },
         },
       },
       { new: true },
     ).select("-password");
 
-    if (!usuario) {
-      return res
-        .status(404)
-        .json({
-          success: false,
-          message: "Usuario no encontrado",
-          error: "NOT_FOUND",
-        });
-    }
-
-    return res.status(200).json({
-      success: true,
-      message: `Usuario ${usuario.nombre} desbloqueado.`,
-      data: usuario,
-    });
+    return res.status(200).json({ success: true, message: `Usuario ${usuario.nombre} desbloqueado.`, data: usuario });
   } catch (error) {
     console.error("Error al desbloquear usuario:", error);
-    return res.status(500).json({
-      success: false,
-      message: "Error al desbloquear usuario.",
-      error: isProduction ? "SERVER_ERROR" : error.message,
-    });
+    return res.status(500).json({ success: false, message: "Error al desbloquear usuario.", error: "SERVER_ERROR" });
   }
 };
 
-// ── Notificaciones ────────────────────────────────────────────────────
-
 export const marcarNotificacionLeida = async (req, res) => {
   try {
-    const notif = await Notificacion.findByIdAndUpdate(
-      req.params.id,
-      { visible: false },
-      { new: true },
-    );
-    if (!notif) {
-      return res
-        .status(404)
-        .json({
-          success: false,
-          message: "Notificación no encontrada",
-          error: "NOT_FOUND",
-        });
+    const existing = await Notificacion.findById(req.params.id);
+    if (!existing) {
+      return res.status(404).json({ success: false, message: "Notificación no encontrada", error: "NOT_FOUND" });
     }
+    if (!(await ensureNotifAccess(req, res, existing, "gestionar notificaciones"))) return;
+    const notif = await Notificacion.findByIdAndUpdate(req.params.id, { visible: false }, { new: true });
     return res.status(200).json({ success: true, data: notif });
   } catch (error) {
     console.error("Error al marcar notificación:", error);
     return res.status(500).json({
       success: false,
       message: "Error al marcar notificación.",
-      error: isProduction ? "SERVER_ERROR" : error.message,
+      error: "SERVER_ERROR",
     });
   }
 };
@@ -348,6 +390,8 @@ export const procesarNotificacion = async (req, res) => {
           error: "NOT_FOUND",
         });
     }
+
+    if (!(await ensureNotifAccess(req, res, notif, "procesar notificaciones"))) return;
 
     const accionesValidas = ["aprobar", "rechazar", "bloquear"];
     if (!accionesValidas.includes(accion)) {
@@ -380,7 +424,7 @@ export const procesarNotificacion = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Error al procesar notificación.",
-      error: isProduction ? "SERVER_ERROR" : error.message,
+      error: "SERVER_ERROR",
     });
   }
 };

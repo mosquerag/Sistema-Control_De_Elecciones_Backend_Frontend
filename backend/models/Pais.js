@@ -46,7 +46,7 @@ const paisSchema = new mongoose.Schema(
 // ÍNDICES
 // ═══════════════════════════════════════════════════════════════════════
 
-paisSchema.index({ nombre: 1 });
+// paisSchema.index({ nombre: 1 });
 paisSchema.index({ codigo: 1 });
 paisSchema.index({ activa: 1 });
 

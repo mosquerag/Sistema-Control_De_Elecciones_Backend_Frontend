@@ -1,0 +1,13 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  // Contexto adicional del proyecto además de los AGENTS.md descubiertos automáticamente.
+  "instructions": ["CONTRIBUTING.md"],
+  "permissions": [
+    { "action": "shell", "resource": "git push *", "effect": "ask" },
+    { "action": "edit", "resource": "**/.env", "effect": "ask" },
+    { "action": "edit", "resource": "**/package-lock.json", "effect": "ask" }
+  ],
+  "watcher": {
+    "ignore": ["**/node_modules/**", "**/dist/**", "**/coverage/**"]
+  }
+}

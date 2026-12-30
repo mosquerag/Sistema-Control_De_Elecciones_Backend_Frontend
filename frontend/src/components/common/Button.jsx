@@ -1,9 +1,8 @@
 
 import { Loader2 } from "lucide-react";
-
 const VARIANTS = {
   primary:
-    "bg-slate-800 hover:bg-slate-600 dark:bg-slate-500 dark:hover:bg-slate-400 text-white dark:text-gray-100",
+    "bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-400 dark:text-white text-white",
 
   success:
     // "bg-green-600 hover:bg-green-500 dark:bg-green-700 dark:hover:bg-green-800 text-white",
@@ -12,11 +11,11 @@ const VARIANTS = {
   secondary:
     "bg-gray-600 hover:bg-gray-700 dark:bg-gray-700 dark:hover:bg-gray-600 text-white",
 
-  info: "bg-blue-900 hover:bg-blue-800 dark:bg-blue-700 dark:hover:bg-blue-600 text-white",
+  info: "bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-400 dark:text-white text-white",
   // info: "bg-blue-800 hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-500 text-white",
 
   accent:
-    "bg-purple-600 hover:bg-purple-700 dark:bg-purple-700 dark:hover:bg-purple-600 text-white",
+    "bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-400 dark:text-white text-white",
 
   outline:
     "bg-transparent border-2 border-blue-600 text-blue-600 hover:bg-blue-600 hover:text-white dark:border-blue-400 dark:text-blue-400 dark:hover:bg-blue-700 dark:hover:text-white",

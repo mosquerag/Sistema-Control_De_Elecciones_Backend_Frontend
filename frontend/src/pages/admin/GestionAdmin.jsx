@@ -12,7 +12,6 @@ import RegisterAdministrador from "../auth/RegisterAdministrador";
 import { REGISTER_CONFIG } from "@/utils/registerConfig";
 import { mostrarAlerta, confirmarEliminacion, manejarErrorApi, toastExito } from "@/utils/alertas";
 import { Plus } from "lucide-react";
-
 const GestionAdmin = () => {
   const [administradores, setAdministradores] = useState([]);
   const [loading, setLoading]               = useState(true);
@@ -73,8 +72,12 @@ const GestionAdmin = () => {
         await updateUsuario(adminEditar._id, formData);
         mostrarAlerta("success", "Administrador actualizado", "Actualizado exitosamente");
       } else {
-        await registerAdminByAdmin(formData);
-        mostrarAlerta("success", "Administrador creado", "Creado exitosamente. Contraseña temporal: su cédula.");
+        const response = await registerAdminByAdmin(formData);
+        mostrarAlerta(
+          "success",
+          "Administrador creado",
+          response?.message || "Creado exitosamente. Copia la contraseña temporal mostrada.",
+        );
       }
       handleSuccess();
     } catch (error) {
@@ -88,7 +91,7 @@ const GestionAdmin = () => {
 
       <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-6 mt-2">
         <PageHeader
-          title="Gestión de Administradores"
+          title={"Gestionar Administradores"}
           description={`${administradores.length} administrador${administradores.length !== 1 ? "es" : ""} registrado${administradores.length !== 1 ? "s" : ""}`}
         />
         <Button
@@ -97,7 +100,7 @@ const GestionAdmin = () => {
           className="flex items-center gap-2 flex-shrink-0"
         >
           <Plus className="w-5 h-5" />
-          Nuevo Administrador
+          {"Nuevo"}
         </Button>
       </div>
 

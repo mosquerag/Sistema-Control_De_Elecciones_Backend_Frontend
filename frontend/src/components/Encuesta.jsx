@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CheckCircle } from "lucide-react";
+import { CheckCircle, Vote } from "lucide-react";
 import Button from "./common/Button";
 import { enviarEncuesta } from "@/api/encuestas";
 import { toastError } from "@/utils/alertas";
@@ -32,7 +32,7 @@ function Encuesta() {
   };
 
   return (
-    <section className="w-full py-20 px-4 bg-slate-100 dark:bg-slate-900 flex justify-center">
+    <section className="w-full py-20 px-4 bg-white dark:bg-black flex justify-center">
       <div
         className="w-full max-w-5xl mx-auto rounded-2xl overflow-hidden border border-blue-400 dark:border-blue-700 flex flex-col lg:flex-row"
         data-aos="fade-up"
@@ -63,7 +63,7 @@ function Encuesta() {
           ) : (
             <>
               <div className="text-center mb-8">
-                <span className="text-3xl mb-3 block">🗳️</span>
+                <Vote className="w-10 h-10 mx-auto mb-3 text-blue-700 dark:text-blue-300" aria-hidden="true" />
                 <h2 className="text-3xl font-bold mb-2 text-blue-900 dark:text-slate-100">
                   Encuesta Rápida
                 </h2>

@@ -54,7 +54,6 @@ Nunca subir `.env` con valores reales. Si agregas una variable de entorno nueva:
 - [ ] ¿Agregaste `console.log` de depuración? → Quítalos antes del commit, o dedícalos a una rama de debug.
 - [ ] ¿Tocaste un modelo de Mongoose? → Actualiza `docs/BASE_DE_DATOS.md`.
 - [ ] ¿El cambio es visible para el usuario final? → Considera si el manual de usuario (`docs/MANUAL_USUARIO.md`) necesita actualizarse.
-- [ ] ¿Es un cambio notable? → Agrega una línea en `CHANGELOG.md` bajo `[Sin publicar]`.
 
 ## 7. Testing
 

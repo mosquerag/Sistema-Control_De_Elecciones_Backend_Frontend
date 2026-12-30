@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { normalizarCedula } from "../utils/cedula.js";
 
 const usuarioSchema = new mongoose.Schema(
   {
@@ -52,6 +53,12 @@ const usuarioSchema = new mongoose.Schema(
     pais: {
       type: String,
       trim: true,
+      default: null,
+      index: true,
+    },
+    idPais: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Pais",
       default: null,
     },
 
@@ -194,7 +201,7 @@ const usuarioSchema = new mongoose.Schema(
 
     nacionalidad: {
       type: String,
-      default: "Dominicana",
+      default: "Colombiana",
       trim: true,
     },
 
@@ -393,6 +400,15 @@ usuarioSchema.pre(/^find/, function (next) {
 // ═══════════════════════════════════════════════════════════════════════
 
 usuarioSchema.pre("save", function (next) {
+  if (this.nombre) {
+    this.nombre = this.nombre.trim().replace(/\s+/g, " ");
+  }
+  if (this.email) {
+    this.email = this.email.trim().toLowerCase();
+  }
+  if (this.cedula) {
+    this.cedula = normalizarCedula(this.cedula);
+  }
   if (this.fechaNacimiento) {
     const hoy = new Date();
     let edad = hoy.getFullYear() - this.fechaNacimiento.getFullYear();
@@ -404,6 +420,19 @@ usuarioSchema.pre("save", function (next) {
       edad--;
     }
     this.edad = edad;
+  }
+  next();
+});
+
+usuarioSchema.pre("validate", function (next) {
+  if (this.nombre) {
+    this.nombre = this.nombre.trim().replace(/\s+/g, " ");
+  }
+  if (this.email) {
+    this.email = this.email.trim().toLowerCase();
+  }
+  if (this.cedula) {
+    this.cedula = normalizarCedula(this.cedula);
   }
   next();
 });

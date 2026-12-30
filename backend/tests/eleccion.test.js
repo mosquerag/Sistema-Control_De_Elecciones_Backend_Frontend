@@ -28,10 +28,12 @@ beforeEach(async () => {
 const crearEleccionDePrueba = async () => {
   const tipo = await TipoEleccion.create({
     nombre: "Presidencial " + Math.random().toString(36).slice(2),
+    pais: "Colombia",
   });
   return Eleccion.create({
     titulo: "Elección de prueba " + Math.random().toString(36).slice(2),
     idTipoEleccion: tipo._id,
+    pais: "Colombia",
     fechaInicio: new Date(Date.now() - 1000 * 60 * 60),
     fechaFin: new Date(Date.now() + 1000 * 60 * 60),
   });
@@ -60,6 +62,37 @@ const intentarActualizarEleccion = async (idEleccion, cambios) => {
 };
 
 describe("Eleccion — protección de campos críticos con votos existentes", () => {
+  it("limita una elección nacional al país principal", async () => {
+    const eleccion = await crearEleccionDePrueba();
+    eleccion.alcance = "nacional";
+    eleccion.paisPrincipal = "República Dominicana";
+
+    expect(eleccion.permiteParticipar("República Dominicana")).toBe(true);
+    expect(eleccion.permiteParticipar("México")).toBe(false);
+  });
+
+  it("bloquea una elección nacional sin país principal o sin país de ciudadano", async () => {
+    const eleccion = await crearEleccionDePrueba();
+    eleccion.alcance = "nacional";
+    eleccion.paisPrincipal = "";
+
+    expect(eleccion.permiteParticipar("Colombia")).toBe(false);
+    expect(eleccion.permiteParticipar(null)).toBe(false);
+  });
+
+  it("permite internacional solo en países elegibles y global en todos", async () => {
+    const internacional = await crearEleccionDePrueba();
+    internacional.alcance = "internacional";
+    internacional.paisesElegibles = ["México", "Colombia"];
+
+    expect(internacional.permiteParticipar("México")).toBe(true);
+    expect(internacional.permiteParticipar("Chile")).toBe(false);
+
+    const global = await crearEleccionDePrueba();
+    global.alcance = "global";
+    expect(global.permiteParticipar("Chile")).toBe(true);
+  });
+
   it("permite cambiar las fechas si la elección NO tiene votos", async () => {
     const eleccion = await crearEleccionDePrueba();
     const nuevaFecha = new Date(Date.now() + 1000 * 60 * 60 * 5);

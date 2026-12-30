@@ -11,8 +11,10 @@ import { manejarErrorApi } from "@/utils/alertas";
 import { Vote, Calendar, Users } from "lucide-react";
 import { formatDate, isEleccionActiva } from "@/utils/formatDate";
 import FilterBar from "@/components/common/FilterBar";
+import { useAuth } from "@/hooks/useAuth";
 
 const EleccionesActivas = () => {
+  const { user } = useAuth();
   const navigate = useNavigate();
   const [elecciones, setElecciones] = useState([]);
   const [votosMap, setVotosMap] = useState({});
@@ -96,16 +98,16 @@ const EleccionesActivas = () => {
   return (
     <>
       <PageHeader
-        title="Elecciones Activas"
-        description="Elecciones disponibles para emitir tu voto"
+        title={"Elecciones Activas"}
+        description={"Ver elecciones disponibles y emitir tu voto"}
       />
 
       <FilterBar
         showSearch={true}
         searchTerm={searchTerm}
         onSearchChange={setSearchTerm}
-        searchPlaceholder="Buscar por nombre o descripción..."
-        searchLabel="Buscar"
+        searchPlaceholder={"Buscar por título o tipo..."}
+        searchLabel={"Buscar"}
         showFirstSelect={true}
         firstSelectValue={filterEstado}
         onFirstSelectChange={setFilterEstado}
@@ -140,13 +142,13 @@ const EleccionesActivas = () => {
       {elecciones.length === 0 ? (
         <EmptyState
           icon={Vote}
-          title="No hay elecciones activas"
-          description="No hay elecciones disponibles en este momento. Vuelve más tarde."
+          title={"Sin resultados"}
+          description={"Intenta con otros criterios de búsqueda"}
         />
       ) : eleccionesFiltradas.length === 0 ? (
         <EmptyState
-          title="No se encontraron elecciones"
-          description="Intenta ajustar tus filtros o realiza una nueva búsqueda"
+          title={"Sin resultados"}
+          description={"Intenta con otros criterios de búsqueda"}
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
@@ -170,7 +172,7 @@ const EleccionesActivas = () => {
                       ? "border-red-400 dark:border-red-500 !bg-red-300 dark:!bg-red-900/40" // votó + finalizada → rojo
                       : yaVoto && activa
                         ? " !bg-green-300 dark:!bg-green-900/40 border-green-400 dark:border-green-600 " // votó + activa → verde
-                        : "border-amber-400 dark:border-amber-500 !bg-amber-100 dark:!bg-amber-900/40" // no ha votado → amarillo
+                        : "border-yellow-200 dark:border-yellow-800 !bg-yellow-100 dark:!bg-yellow-900/40" // no ha votado → amarillo
                   }`}
               >
                 {/* Header */}
@@ -185,7 +187,7 @@ const EleccionesActivas = () => {
                         Ya votaste
                       </span>
                     ) : activa ? (
-                      <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-200 dark:bg-amber-500/60 text-amber-800 dark:text-amber-300">
+                      <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-yellow-200 dark:bg-yellow-500/60 text-yellow-800 dark:text-yellow-300">
                         Pendiente por votar
                       </span>
                     ) : null}
@@ -201,6 +203,12 @@ const EleccionesActivas = () => {
 
                 {/* Info */}
                 <div className="space-y-1.5 text-sm text-gray-600 dark:text-gray-300">
+                  <p className="flex items-center gap-2">
+                    <span className="font-medium text-gray-700 dark:text-gray-200">
+                      País:
+                    </span>
+                    {eleccion.pais || eleccion.paisPrincipal || user?.pais || "-"}
+                  </p>
                   <p className="flex items-center gap-2">
                     <span className="font-medium text-gray-700 dark:text-gray-200">
                       Tipo:
@@ -221,7 +229,7 @@ const EleccionesActivas = () => {
                 {/* Acción */}
                 {!yaVoto && activa ? (
                   <Button
-                    variant="success"
+                    variant=""
                     onClick={() => navigate(`/ciudadano/votar/${eleccion._id}`)}
                     className="w-full"
                   >

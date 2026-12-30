@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Eye, EyeOff, Lock, ArrowLeft, CheckCircle } from "lucide-react";
+import { Eye, EyeOff, Lock, ArrowLeft, CheckCircle, KeyRound, AlertCircle } from "lucide-react";
 import Button from "@/components/common/Button";
 import Input from "@/components/common/Input";
 import Label from "@/components/common/Label";
@@ -16,7 +16,6 @@ const ForgotPassword = () => {
   //  Paso actual: 1 = verificar identidad, 2 = nueva contraseña, 3 = éxito
   const [paso, setPaso] = useState(1);
   const [loading, setLoading] = useState(false);
-  const [resetToken, setResetToken] = useState("");
   const [nombreUsuario, setNombre] = useState("");
   //  Paso 1
   const [cedula, setCedula] = useState("");
@@ -52,9 +51,8 @@ const ForgotPassword = () => {
         email: email.trim().toLowerCase(),
       });
 
-      // Flujo directo (como antes): el token llega en la respuesta,
-      // sin depender de que llegue un correo — aplica a ciudadano y candidato.
-      setResetToken(res.data.data.resetToken);
+      // El token queda en una cookie httpOnly del servidor y también se envía
+      // por correo; nunca viaja en la respuesta JSON.
       setNombre(res.data.data.nombre);
       setTiempoInicio(Date.now());
       setPaso(2);
@@ -104,8 +102,8 @@ const ForgotPassword = () => {
     e.preventDefault();
     const errs = {};
     if (!passwordNueva) errs.passwordNueva = "Ingresa la nueva contraseña";
-    else if (passwordNueva.length < 6)
-      errs.passwordNueva = "Mínimo 6 caracteres";
+    else if (passwordNueva.length < 8)
+      errs.passwordNueva = "Mínimo 8 caracteres";
     else if (passwordNueva.length > 128)
       errs.passwordNueva = "Máximo 128 caracteres";
     if (passwordNueva !== confirmPassword)
@@ -120,7 +118,6 @@ const ForgotPassword = () => {
     setLoading(true);
     try {
       await API.post("/auth/reset-password", {
-        resetToken,
         passwordNueva,
         confirmPassword,
       });
@@ -139,11 +136,7 @@ const ForgotPassword = () => {
   // ─────────────────────────────────────────────────────────
   return (
     <div
-      className="min-h-screen flex items-center justify-center
-                    bg-gradient-to-br  from-blue-100 to-indigo-100
-                    dark:from-blue-900 dark:to-slate-800
-                    px-4 py-10"
-    >
+      className="min-h-screen flex items-center justify-center bg-gradient-to-br bg-white dark:bg-black  px-4 py-10">
       {/* Botón tema */}
       <div className="fixed top-4 right-4 z-50">
         <ThemeToggle />
@@ -162,7 +155,7 @@ const ForgotPassword = () => {
         </button>
 
         <div
-          className="bg-white dark:bg-slate-900/95   border border-blue-500 dark:border-blue-400
+          className="bg-white dark:bg-slate-900/95   border border-blue-100 dark:border-blue-950
                         rounded-2xl shadow-xl p-6 md:p-8"
         >
           {/* PASO 1 — Verificar identidad */}
@@ -241,7 +234,9 @@ const ForgotPassword = () => {
           {paso === 2 && (
             <>
               <div className="text-center mb-8">
-                <div className="text-5xl mb-3">🔑</div>
+                <div className="w-14 h-14 mx-auto mb-3 rounded-2xl bg-blue-100 dark:bg-slate-800 flex items-center justify-center">
+                  <KeyRound className="w-7 h-7 text-blue-700 dark:text-blue-300" aria-hidden="true" />
+                </div>
                 <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-1">
                   Nueva Contraseña
                 </h1>
@@ -250,7 +245,8 @@ const ForgotPassword = () => {
                   contraseña
                 </p>
                 <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">
-                  ⚠ Tienes 5 minutos para cambiar la contraseña
+                  <AlertCircle className="w-4 h-4 inline mr-1" aria-hidden="true" />
+                  Tienes 5 minutos para cambiar la contraseña
                 </p>
                 <CountdownTimer tiempoInicio={tiempoInicio} />
               </div>

@@ -7,7 +7,10 @@ import {
 } from "@/api/tiposElecciones";
 import Button from "@/components/common/Button";
 import Input from "@/components/common/Input";
+import Select from "@/components/common/Select";
 import Textarea from "@/components/common/Textarea";
+import { getPaises } from "@/api/paises";
+import { useAuth } from "@/hooks/useAuth";
 import Loader from "@/components/common/Loader";
 import Modal from "@/components/common/Modal";
 import BackButton from "@/components/common/BackButton";
@@ -20,8 +23,11 @@ import {
   confirmarAccion,
   manejarErrorApi,
 } from "@/utils/alertas";
-
 export default function GestionTiposEleccion() {
+  const { user } = useAuth();
+  const esAdminGlobal = user?.rol === "admin" && user?.esAdminFijo === true && !user?.pais;
+  const paisAdmin = esAdminGlobal ? "" : (user?.pais || "");
+  const [paises, setPaises] = useState([]);
   const [tipos, setTipos] = useState([]);
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
@@ -29,11 +35,34 @@ export default function GestionTiposEleccion() {
   const [tipoEditando, setTipoEdit] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [filterEstado, setFilter] = useState("todos");
-  const [formData, setFormData] = useState({ nombre: "", descripcion: "" });
+  const [formData, setFormData] = useState({ nombre: "", descripcion: "", pais: paisAdmin || "Colombia", idPais: "" });
 
   useEffect(() => {
     cargarTipos();
-  }, []);
+    getPaises()
+      .then((res) => {
+        const data = res.data?.data || res.data || [];
+        if (Array.isArray(data) && data.length > 0) {
+          const mapped = data
+            .map((p) => ({ name: p.nombre, isoCode: String(p.codigo || "").toUpperCase(), _id: p._id }))
+            .sort((a, b) => {
+              if (a.isoCode === "CO") return -1;
+              if (b.isoCode === "CO") return 1;
+              return String(a.name).localeCompare(String(b.name), "es");
+            });
+          setPaises(mapped);
+          const co = mapped.find((p) => p.isoCode === "CO" || p.name === "Colombia");
+          setFormData((prev) => ({
+            ...prev,
+            pais: paisAdmin || prev.pais || co?.name || "Colombia",
+            idPais: co?._id || "",
+          }));
+        }
+      })
+      .catch(() => {
+        // mantener valor por defecto
+      });
+  }, [paisAdmin]);
 
   const cargarTipos = async () => {
     try {
@@ -48,27 +77,28 @@ export default function GestionTiposEleccion() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!formData.nombre.trim()) {
+    if (!formData.nombre.trim() || !(paisAdmin || formData.pais)) {
       mostrarAlerta(
         "warning",
-        "Nombre requerido",
-        "El campo nombre es obligatorio",
+        "Campos requeridos",
+        "El nombre y el país son obligatorios",
       );
       return;
     }
     try {
+      const payload = { ...formData, pais: paisAdmin || formData.pais, idPais: formData.idPais || null };
       if (modoEdicion) {
-        await updateTipoEleccion(tipoEditando._id, formData);
+        await updateTipoEleccion(tipoEditando._id, payload);
         mostrarAlerta(
           "success",
           "Tipo actualizado",
           "Actualizado exitosamente",
         );
       } else {
-        await createTipoEleccion(formData);
+        await createTipoEleccion(payload);
         mostrarAlerta("success", "Tipo creado", "Creado exitosamente");
       }
-      setFormData({ nombre: "", descripcion: "" });
+      setFormData({ nombre: "", descripcion: "", pais: paisAdmin || "Colombia", idPais: "" });
       setModalOpen(false);
       setModoEdicion(false);
       setTipoEdit(null);
@@ -81,14 +111,19 @@ export default function GestionTiposEleccion() {
   const handleEdit = (tipo) => {
     setModoEdicion(true);
     setTipoEdit(tipo);
-    setFormData({ nombre: tipo.nombre, descripcion: tipo.descripcion || "" });
+    setFormData({
+      nombre: tipo.nombre,
+      descripcion: tipo.descripcion || "",
+      pais: paisAdmin || tipo.pais || "Colombia",
+      idPais: tipo.idPais?._id || tipo.idPais || "",
+    });
     setModalOpen(true);
   };
 
   const handleNuevo = () => {
     setModoEdicion(false);
     setTipoEdit(null);
-    setFormData({ nombre: "", descripcion: "" });
+    setFormData({ nombre: "", descripcion: "", pais: paisAdmin || "Colombia", idPais: "" });
     setModalOpen(true);
   };
 
@@ -150,8 +185,8 @@ export default function GestionTiposEleccion() {
 
       <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-4 mt-2">
         <PageHeader
-          title="Tipos de Elección"
-          description="Gestiona los tipos de elecciones disponibles"
+          title={"Tipos de Elección"}
+          description={"Gestionar Elecciones"}
         />
         <Button
           onClick={handleNuevo}
@@ -159,7 +194,7 @@ export default function GestionTiposEleccion() {
           className="flex items-center gap-2 flex-shrink-0"
         >
           <Plus className="w-5 h-5 " />
-          Nuevo Tipo
+          {"Nuevo"}
         </Button>
       </div>
 
@@ -235,6 +270,9 @@ export default function GestionTiposEleccion() {
                 </div>
               </div>
 
+              <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">
+                <span className="font-medium">País:</span> {tipo.pais || "-"}
+              </p>
               <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
                 {tipo.descripcion || "Sin descripción"}
               </p>
@@ -265,6 +303,24 @@ export default function GestionTiposEleccion() {
         }
       >
         <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label htmlFor="tipo-pais" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              País <span className="text-red-500">*</span>
+            </label>
+            <Select
+              id="tipo-pais"
+              value={paisAdmin || formData.pais}
+              onChange={(e) => {
+                const selected = paises.find((p) => p.name === e.target.value);
+                setFormData({ ...formData, pais: e.target.value, idPais: selected?._id || "" });
+              }}
+              disabled={Boolean(paisAdmin)}
+              options={[
+                { value: "", label: "-- Seleccione un país --" },
+                ...paises.map((p) => ({ value: p.name, label: p.name })),
+              ]}
+            />
+          </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
               Nombre <span className="text-red-500">*</span>

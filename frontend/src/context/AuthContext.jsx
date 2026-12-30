@@ -1,7 +1,6 @@
-import { createContext, useState, useEffect, useCallback } from "react";
-import { verifyToken } from "@/api/auth";
-
-export const AuthContext = createContext();
+import { useState, useEffect, useCallback } from "react";
+import { verifyToken, logout as logoutRequest } from "@/api/auth";
+import { AuthContext } from "./authContext";
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
@@ -9,14 +8,18 @@ export const AuthProvider = ({ children }) => {
   const [loading, setLoading] = useState(true);
   const clearSession = useCallback(() => {
     localStorage.removeItem("user");
-    document.cookie =
-      "access_token=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
     setUser(null);
     setIsAuthenticated(false);
   }, []);
 
   // ── Verificar autenticación al cargar ───────────────────────────────
   const checkAuth = useCallback(async () => {
+    const savedUser = localStorage.getItem("user");
+    if (!savedUser) {
+      clearSession();
+      setLoading(false);
+      return;
+    }
     try {
       // La cookie httpOnly no es legible desde JS — siempre se pregunta
       // al backend, que la valida automáticamente si existe.
@@ -54,8 +57,14 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   // ── Logout ──────────────────────────────────────────────────────────
-  const logout = useCallback(() => {
-    clearSession();
+  const logout = useCallback(async () => {
+    try {
+      await logoutRequest();
+    } catch {
+      // Incluso si el backend no responde, se cierra la sesión localmente.
+    } finally {
+      clearSession();
+    }
   }, [clearSession]);
 
   // ── Actualizar datos del usuario ────────────────────────────────────
@@ -80,5 +89,3 @@ export const AuthProvider = ({ children }) => {
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
-
-export default AuthContext;

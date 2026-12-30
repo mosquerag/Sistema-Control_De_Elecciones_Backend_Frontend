@@ -14,7 +14,6 @@ import Input from "@/components/common/Input";
 import Label from "@/components/common/Label";
 import Textarea from "@/components/common/Textarea";
 import Avatar from "@/components/common/Avatar";
-
 // ─────────────────────────────────────────────────────────────
 // HELPER — campos editables según rol
 // ─────────────────────────────────────────────────────────────
@@ -93,8 +92,8 @@ export function ConfiguracionPerfil({ onClose }) {
     if (file.size > 5 * 1024 * 1024) {
       mostrarAlerta(
         "error",
-        "Archivo muy grande",
-        "La imagen no debe superar 5MB",
+        "Advertencia",
+        "Debes subir una foto de perfil antes de guardar",
       );
       return;
     }
@@ -141,8 +140,8 @@ export function ConfiguracionPerfil({ onClose }) {
     if (!previewFoto && !fotoBase64) {
       mostrarAlerta(
         "error",
-        "Foto de perfil requerida",
-        "Debes subir una foto de perfil antes de guardar los cambios.",
+        "Foto de perfil",
+        "Debes subir una foto de perfil antes de guardar",
       );
       return;
     }
@@ -294,14 +293,14 @@ export function ConfiguracionPerfil({ onClose }) {
           className={tabClass("perfil")}
           onClick={() => setActiveTab("perfil")}
         >
-          Información
+          {"Perfil"}
         </button>
         {!esGoogle && (
           <button
             className={tabClass("password")}
             onClick={() => setActiveTab("password")}
           >
-            Contraseña
+            {"Contraseña"}
           </button>
         )}
       </div>
@@ -351,7 +350,7 @@ export function ConfiguracionPerfil({ onClose }) {
               {" "}
               {camposPermitidos.includes("nombre") && (
                 <div>
-                  <Label htmlFor="nombre">Nombre Completo</Label>
+                  <Label htmlFor="nombre">{"Nombre"}</Label>
                   <Input
                     id="nombre"
                     name="nombre"
@@ -370,7 +369,7 @@ export function ConfiguracionPerfil({ onClose }) {
               {/* Email */}
               {camposPermitidos.includes("email") && (
                 <div>
-                  <Label htmlFor="email">Email</Label>
+                  <Label htmlFor="email">{"Email"}</Label>
                   <Input
                     id="email"
                     name="email"
@@ -398,7 +397,7 @@ export function ConfiguracionPerfil({ onClose }) {
               {requiereCedula ? (
                 <div>
                   <Label htmlFor="cedula">
-                    Cédula <span className="text-red-500">*</span>
+                    {"Cédula"} <span className="text-red-500">*</span>
                     <span className="ml-1 text-xs text-amber-600 dark:text-amber-400">
                       (dato obligatorio)
                     </span>
@@ -422,7 +421,7 @@ export function ConfiguracionPerfil({ onClose }) {
                 user?.cedula && (
                   <div>
                     <Label htmlFor="cedula">
-                      Cédula{" "}
+                      {"Cédula"}{" "}
                       <span className="text-xs text-gray-400">
                         (No modificable)
                       </span>
@@ -455,7 +454,7 @@ export function ConfiguracionPerfil({ onClose }) {
               </div>
               {camposPermitidos.includes("telefono") && (
                 <div>
-                  <Label htmlFor="telefono">Teléfono</Label>
+                  <Label htmlFor="telefono">{"Teléfono"}</Label>
                   <Input
                     id="telefono"
                     name="telefono"
@@ -478,7 +477,7 @@ export function ConfiguracionPerfil({ onClose }) {
             <div className="grid grid-cols-2 gap-4">
               {camposPermitidos.includes("municipio") && (
                 <div>
-                  <Label htmlFor="municipio">Municipio</Label>
+                  <Label htmlFor="municipio">{"Municipio"}</Label>
                   <Input
                     id="municipio"
                     name="municipio"
@@ -490,7 +489,7 @@ export function ConfiguracionPerfil({ onClose }) {
               )}
               {camposPermitidos.includes("direccion") && (
                 <div>
-                  <Label htmlFor="direccion">Dirección</Label>
+                  <Label htmlFor="direccion">{"Dirección"}</Label>
                   <Input
                     id="direccion"
                     name="direccion"
@@ -502,12 +501,13 @@ export function ConfiguracionPerfil({ onClose }) {
               )}
             </div>
 
-            {/* País — solo se pide si Google no lo pudo detectar */}
-            {requierePais ? (
-              <div className="grid grid-cols-2 gap-4">
+            {/* País + Partido Político + Propuestas (candidatos) */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* País — solo se pide si Google no lo pudo detectar */}
+              {requierePais ? (
                 <div>
                   <Label htmlFor="pais">
-                    País <span className="text-red-500">*</span>
+                    {"País"} <span className="text-red-500">*</span>
                     <span className="ml-1 text-xs text-amber-600 dark:text-amber-400">
                       (dato obligatorio)
                     </span>
@@ -532,25 +532,20 @@ export function ConfiguracionPerfil({ onClose }) {
                     </p>
                   )}
                 </div>
-              </div>
-            ) : (
-              user?.pais && (
-                <div className="grid grid-cols-2 gap-4">
+              ) : (
+                user?.pais && (
                   <div>
                     <Label htmlFor="paisSolo">
-                      País{" "}
+                      {"País"}{" "}
                       <span className="text-xs text-gray-400">
                         (No modificable)
                       </span>
                     </Label>
                     <Input id="paisSolo" value={user.pais} disabled />
                   </div>
-                </div>
-              )
-            )}
+                )
+              )}
 
-            {/* Dirección + Partido (candidatos) */}
-            <div className="grid grid-cols-2 gap-4">
               {user?.rol === "candidato" && (
                 <div>
                   <Label htmlFor="partido">
@@ -568,9 +563,9 @@ export function ConfiguracionPerfil({ onClose }) {
                 </div>
               )}
 
-              {/* Propuestas — solo candidatos */}
+              {/* Propuestas — solo candidatos, ancho completo en escritorio */}
               {camposPermitidos.includes("propuestas") && (
-                <div>
+                <div className="col-span-1 md:col-span-2">
                   <Label htmlFor="propuestas">Propuestas</Label>
                   <Textarea
                     id="propuestas"
@@ -587,7 +582,7 @@ export function ConfiguracionPerfil({ onClose }) {
             {/* ── Botones ────────────────────────────────── */}
             <div className="flex justify-end gap-3 pt-4 border-t border-gray-200 dark:border-slate-700">
               <Button type="button" variant="secondary" onClick={onClose}>
-                Cancelar
+                {"Cancelar"}
               </Button>
 
               {/* Guardar — solo si hay cambios en datos o foto */}
@@ -598,7 +593,7 @@ export function ConfiguracionPerfil({ onClose }) {
                 className=""
               >
                 <Save className="w-4 h-4" />
-                {loading ? "Guardando..." : "Guardar Cambios"}
+                {loading ? "Cargando..." : "Guardar cambios"}
               </Button>
             </div>
           </form>
@@ -612,7 +607,7 @@ export function ConfiguracionPerfil({ onClose }) {
             {/* Contraseña actual */}
 
             <div>
-              <Label htmlFor="passwordActual">Contraseña Actual</Label>
+              <Label htmlFor="passwordActual">{"Contraseña actual"}</Label>
               <div className="relative">
                 <Input
                   id="passwordActual"
@@ -649,7 +644,7 @@ export function ConfiguracionPerfil({ onClose }) {
             {/* Nueva contraseña */}
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <Label htmlFor="passwordNuevo">Nueva Contraseña</Label>
+                <Label htmlFor="passwordNuevo">{"Nueva contraseña"}</Label>
                 <div className="relative">
                   <Input
                     id="passwordNuevo"
@@ -688,7 +683,7 @@ export function ConfiguracionPerfil({ onClose }) {
 
               {/* Confirmar contraseña */}
               <div>
-                <Label htmlFor="confirmPassword">Confirmar Contraseña</Label>
+                <Label htmlFor="confirmPassword">{"Confirmar contraseña"}</Label>
                 <div className="relative">
                   <Input
                     id="confirmPassword"
@@ -726,7 +721,7 @@ export function ConfiguracionPerfil({ onClose }) {
             {/* Botones */}
             <div className="flex justify-end gap-3 pt-4 border-t border-gray-200 dark:border-slate-700">
               <Button type="button" variant="secondary" onClick={onClose}>
-                Cancelar
+                {"Cancelar"}
               </Button>
               <Button
                 type="submit"

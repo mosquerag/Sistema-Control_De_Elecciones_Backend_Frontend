@@ -10,15 +10,14 @@ export const ROUTES = {
   NOT_FOUND: "*",
 
   // Auth
-  LOGIN_ADMIN: "/login/admin",
-  LOGIN_CIUDADANO: "/login/ciudadano",
-  LOGIN_CANDIDATO: "/login/candidato",
-  // REGISTER_CIUDADANO: '/register/ciudadano',
+  LOGIN_ADMIN: "/loginadmin",
+  LOGIN_CIUDADANO: "/loginciudadano",
+  LOGIN_CANDIDATO: "/logincandidato",
 
-  //  Registro
-  REGISTER_ADMIN: "/registro/admin",
-  REGISTER_CIUDADANO: "/registro/ciudadano",
-  REGISTER_CANDIDATO: "/registro/candidato",
+  // Registro
+  REGISTER_ADMIN: "/registeradmin",
+  REGISTER_CIUDADANO: "/registerciudadano",
+  REGISTER_CANDIDATO: "/registercandidato",
 
   // Admin
   DASHBOARD_ADMIN: "/admin/dashboard",

@@ -12,7 +12,7 @@ const sidebarMenuItems = [
   },
   {
     id: "resultados",
-    label: "Mis Resultados",
+    label: "Mis resultados",
     icon: <Vote className="w-5 h-5 flex-shrink-0" />,
     route: ROUTES.MIS_RESULTADOS,
   },

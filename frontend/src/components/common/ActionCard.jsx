@@ -6,36 +6,24 @@ const ActionCard = ({
   icon         = null,
   route        = null,
   onClick      = null,
-  gradient     = "from-blue-500 to-blue-600",
-  bubbleColor  = "from-blue-400/20 to-blue-400/20",
   actionLabel  = "Acceder",
   className    = "",
 }) => {
   const content = (
     <>
-      {/* Burbuja decorativa */}
-      <div
-        className={`absolute top-0 right-0 w-24 h-24 md:w-32 md:h-32
-          bg-gradient-to-br ${bubbleColor} rounded-full
-          -mr-12 md:-mr-16 -mt-12 md:-mt-16
-          group-hover:scale-150 transition-transform duration-500`}
-      />
-
       {/* Contenido */}
       <div className="relative z-10">
         {/* Ícono */}
         <div
-          className={`inline-flex p-3 md:p-4 rounded-xl
-            bg-gradient-to-br ${gradient} text-white
-            mb-3 md:mb-4
-            group-hover:scale-110 group-hover:rotate-6
-            transition-all duration-300`}
+          className={`inline-flex p-2.5 rounded-lg
+            bg-blue-500 dark:bg-blue-400 text-white dark:text-gray-900
+            mb-3`}
         >
           {icon}
         </div>
 
         {/* Título */}
-        <h3 className="text-lg md:text-xl font-bold text-slate-800 dark:text-white mb-2">
+        <h3 className="text-base md:text-lg font-semibold text-slate-800 dark:text-white mb-1.5">
           {title}
         </h3>
 
@@ -70,12 +58,11 @@ const ActionCard = ({
   );
 
   const baseClasses = `
-  group bg-blue-100 dark:bg-blue-900/70
-  border border-blue-500
-  rounded-xl md:rounded-2xl p-5 md:p-6
-  shadow-lg hover:shadow-2xl
-  transition-all duration-300
-  transform hover:-translate-y-2
+  group bg-white dark:bg-gray-800
+  border border-blue-500 dark:border-blue-400
+  rounded-xl p-5
+  shadow-sm hover:shadow-md
+  transition-all duration-200
   cursor-pointer relative overflow-hidden
   ${className}
 `;

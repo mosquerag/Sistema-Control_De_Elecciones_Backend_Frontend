@@ -1,66 +1,32 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import Button from "@/components/common/Button";
 import Input from "@/components/common/Input";
 import Label from "@/components/common/Label";
 import Select from "@/components/common/Select";
 import { mostrarAlerta } from "@/utils/alertas";
-
 export default function CiudadanoForm({ ciudadano, onSubmit, onCancel }) {
   const [formData, setFormData] = useState({
-    // ── Editables por el admin 
-    nombre: "",
-    cedula: "",
-    email: "",
-    fechaNacimiento: "",
-    nacionalidad: "Dominicana",
+    // ── Editables por el admin
+    nombre: ciudadano?.nombre || "",
+    cedula: ciudadano?.cedula || "",
+    email: ciudadano?.email || "",
+    fechaNacimiento: ciudadano?.fechaNacimiento
+      ? new Date(ciudadano.fechaNacimiento).toISOString().split("T")[0]
+      : "",
+    nacionalidad: ciudadano?.nacionalidad || "Colombiana",
     // ── Solo en edición
-    activo: true,
-    estado: "pendiente_aprobacion",
-    // ── Solo lectura (ciudadano los llena) 
-    telefono: "",
-    municipio: "",
-    direccion: "",
-    fotoPerfil: "",
-    edad: "",
+    activo: ciudadano?.activo ?? true,
+    estado: ciudadano?.estado || "pendiente_aprobacion",
+    // ── Solo lectura (ciudadano los llena)
+    telefono: ciudadano?.telefono || "",
+    municipio: ciudadano?.municipio || "",
+    direccion: ciudadano?.direccion || "",
+    fotoPerfil: ciudadano?.fotoPerfil || "",
+    edad: ciudadano?.edad || "",
+    password: "",
   });
 
   const [errors, setErrors] = useState({});
-
-  useEffect(() => {
-    if (ciudadano) {
-      setFormData({
-        nombre: ciudadano.nombre || "",
-        cedula: ciudadano.cedula || "",
-        email: ciudadano.email || "",
-        fechaNacimiento: ciudadano.fechaNacimiento
-          ? new Date(ciudadano.fechaNacimiento).toISOString().split("T")[0]
-          : "",
-        nacionalidad: ciudadano.nacionalidad || "Dominicana",
-        activo: ciudadano.activo ?? true,
-        estado: ciudadano.estado || "pendiente_aprobacion",
-        telefono: ciudadano.telefono || "",
-        municipio: ciudadano.municipio || "",
-        direccion: ciudadano.direccion || "",
-        fotoPerfil: ciudadano.fotoPerfil || "",
-        edad: ciudadano.edad || "",
-      });
-    } else {
-      setFormData({
-        nombre: "",
-        cedula: "",
-        email: "",
-        fechaNacimiento: "",
-        nacionalidad: "Dominicana",
-        activo: true,
-        estado: "pendiente_aprobacion",
-        telefono: "",
-        municipio: "",
-        direccion: "",
-        fotoPerfil: "",
-        edad: "",
-      });
-    }
-  }, [ciudadano]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -78,7 +44,7 @@ export default function CiudadanoForm({ ciudadano, onSubmit, onCancel }) {
     if (!formData.cedula) {
       newErrors.cedula = "La cédula es obligatoria";
     } else if (!/^\d{11}$/.test(formData.cedula)) {
-      newErrors.cedula = "La cédula debe tener exactamente 11 dígitos";
+      newErrors.cedula = "La cédula debe tener exactamente 11 dígitos numéricos";
     }
     if (formData.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
       newErrors.email = "Ingresa un email válido";
@@ -92,8 +58,11 @@ export default function CiudadanoForm({ ciudadano, onSubmit, onCancel }) {
       const mes = hoy.getMonth() - fecha.getMonth();
       if (mes < 0 || (mes === 0 && hoy.getDate() < fecha.getDate())) edad--;
       if (edad < 18) {
-        newErrors.fechaNacimiento = "El ciudadano debe ser mayor de 18 años";
+        newErrors.fechaNacimiento = "Debes ser mayor de 18 años para registrarte";
       }
+    }
+    if (!ciudadano && (!formData.password || formData.password.length < 8)) {
+      newErrors.password = "La contraseña debe tener al menos 6 caracteres";
     }
 
     setErrors(newErrors);
@@ -122,7 +91,7 @@ export default function CiudadanoForm({ ciudadano, onSubmit, onCancel }) {
       // Modo edición — campos editables + control de estado
       onSubmit({
         nombre: formData.nombre.trim(),
-        cedula: formData.cedula,
+        cedula: String(formData.cedula).replace(/\D/g, ""),
         // email: formData.email,
         fechaNacimiento: formData.fechaNacimiento,
         nacionalidad: formData.nacionalidad,
@@ -134,11 +103,12 @@ export default function CiudadanoForm({ ciudadano, onSubmit, onCancel }) {
       // Modo creación — solo lo que el backend espera
       onSubmit({
         nombre: formData.nombre.trim(),
-        cedula: formData.cedula,
+        cedula: String(formData.cedula).replace(/\D/g, ""),
         email: formData.email,
         fechaNacimiento: formData.fechaNacimiento,
         nacionalidad: formData.nacionalidad,
         edad: edadReal,
+        password: formData.password,
       });
     }
   };
@@ -150,7 +120,7 @@ export default function CiudadanoForm({ ciudadano, onSubmit, onCancel }) {
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <Label htmlFor="nombre-c">
-            Nombre completo <span className="text-red-500">*</span>
+            {"Nombre"} <span className="text-red-500">*</span>
           </Label>
           <Input
             id="nombre-c"
@@ -164,7 +134,7 @@ export default function CiudadanoForm({ ciudadano, onSubmit, onCancel }) {
         </div>
         <div>
           <Label htmlFor="cedula-c">
-            Cédula <span className="text-red-500">*</span>
+            {"Cédula"} <span className="text-red-500">*</span>
           </Label>
           <Input
             id="cedula-c"
@@ -207,7 +177,7 @@ export default function CiudadanoForm({ ciudadano, onSubmit, onCancel }) {
             name="nacionalidad"
             value={formData.nacionalidad}
             onChange={handleChange}
-            placeholder="Ej: Dominicana"
+            placeholder="Ej: Colombiana"
           />
         </div>
       </div>
@@ -244,6 +214,24 @@ export default function CiudadanoForm({ ciudadano, onSubmit, onCancel }) {
               ]}
             />
           </div>
+        </div>
+      )}
+
+      {!ciudadano && (
+        <div>
+          <Label htmlFor="password-c">
+            {"Contraseña"} <span className="text-red-500">*</span>
+          </Label>
+          <Input
+            id="password-c"
+            name="password"
+            type="password"
+            value={formData.password}
+            onChange={handleChange}
+            required
+            placeholder="Mínimo 8 caracteres"
+            error={errors.password}
+          />
         </div>
       )}
 
@@ -342,10 +330,10 @@ export default function CiudadanoForm({ ciudadano, onSubmit, onCancel }) {
       {/* ── Botones ─────────────────────────────────────────── */}
       <div className="flex justify-end gap-3 pt-4 border-t border-slate-200 dark:border-slate-700">
         <Button type="button" variant="secondary" onClick={onCancel}>
-          Cancelar
+          {"Cancelar"}
         </Button>
         <Button type="submit" variant="primary">
-          {ciudadano ? "Actualizar" : "Guardar"}
+          {ciudadano ? "Editar" : "Guardar"}
         </Button>
       </div>
     </form>

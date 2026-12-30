@@ -42,7 +42,11 @@ router.post("/", async (req, res) => {
   } catch {
     res
       .status(500)
-      .json({ success: false, message: "Error al registrar respuesta" });
+      .json({
+        success: false,
+        message: "Error al registrar respuesta",
+        error: "SERVER_ERROR",
+      });
   }
 });
 
@@ -69,7 +73,11 @@ router.get("/resultados", async (req, res) => {
   } catch {
     res
       .status(500)
-      .json({ success: false, message: "Error al obtener resultados" });
+      .json({
+        success: false,
+        message: "Error al obtener resultados",
+        error: "SERVER_ERROR",
+      });
   }
 });
 

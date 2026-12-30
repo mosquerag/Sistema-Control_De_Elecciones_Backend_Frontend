@@ -1,6 +1,7 @@
 import API from './axios';
 
 export const getCandidatos       = ()          => API.get('/candidatos');
+export const getPublicCandidatos = (pais)      => API.get('/public/candidatos', { params: pais ? { pais } : {} });
 export const getCandidatosByEleccion = (id)    => API.get(`/candidatos/eleccion/${id}`);
 export const getCandidatoById    = (id)        => API.get(`/candidatos/${id}`);
 export const registerCandidato   = (data)      => API.post('/auth/register/candidato', data);

@@ -1,16 +1,11 @@
+import { getInitials } from "@/utils/initials";
+
 const SIZES = {
   xs: { container: "w-8 h-8",   text: "text-xs" },
   sm: { container: "w-10 h-10", text: "text-sm" },
   md: { container: "w-16 h-16", text: "text-lg" },
   lg: { container: "w-20 h-20 md:w-24 md:h-24", text: "text-2xl md:text-3xl" },
   xl: { container: "w-28 h-28", text: "text-4xl" },
-};
-
-const getInitials = (nombre) => {
-  if (!nombre) return "?";
-  const palabras = nombre.trim().split(" ").filter(Boolean);
-  if (palabras.length === 1) return palabras[0].charAt(0).toUpperCase();
-  return (palabras[0].charAt(0) + palabras[1].charAt(0)).toUpperCase();
 };
 
 const Avatar = ({
@@ -52,6 +47,4 @@ const Avatar = ({
   );
 };
 
-// Exportar también la función para uso externo
-export { getInitials };
 export default Avatar;

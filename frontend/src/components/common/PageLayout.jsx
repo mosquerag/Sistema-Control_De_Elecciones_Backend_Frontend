@@ -2,8 +2,6 @@ import { useState, useEffect } from "react";
 import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
 import { useAuth } from "@/hooks/useAuth";
-
-
 const PageLayout = ({
   menuItems = [],
   activeSection = "home",
@@ -12,7 +10,6 @@ const PageLayout = ({
   children,
 }) => {
   const { user } = useAuth();
-
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [isMobile, setIsMobile]       = useState(false);
   const [currentSection, setCurrentSection] = useState(activeSection);
@@ -49,7 +46,7 @@ const PageLayout = ({
     <div
       className={`flex flex-col md:flex-row ${
         fullHeight ? "h-screen" : "min-h-screen"
-      } bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 overflow-hidden`}
+      } bg-[#F5F7F6] dark:bg-[#0E1716] overflow-hidden`}
     >
       {/* ── Sidebar ─────────────────────────────────────────────── */}
       <Sidebar

@@ -14,7 +14,6 @@ import {
   manejarErrorApi,
 } from "@/utils/alertas";
 import { CheckCircle, Vote } from "lucide-react";
-
 const Votar = () => {
   const { idEleccion } = useParams();
   const navigate = useNavigate();
@@ -55,8 +54,8 @@ const Votar = () => {
     if (!candidatoSelec) {
       mostrarAlerta(
         "warning",
-        "Selecciona un candidato",
-        "Debes seleccionar un candidato antes de votar",
+        "Selecciona tu candidato:",
+        "Selecciona tu candidato:",
       );
       return;
     }
@@ -93,16 +92,16 @@ const Votar = () => {
         <div className="text-center">
           <CheckCircle className="w-20 h-20 text-green-500 mx-auto mb-4" />
           <h2 className="text-2xl font-bold text-gray-800 dark:text-gray-100 mb-2">
-            ¡Ya emitiste tu voto!
+            {"¡Ya emitiste tu voto!"}
           </h2>
           <p className="text-gray-500 dark:text-gray-400 mb-6">
-            Ya participaste en esta elección.
+            {"Ya participaste en esta elección"}
           </p>
           <Button
             onClick={() => navigate(`/ciudadano/resultados/${idEleccion}`)}
             variant="primary"
           >
-            Ver Resultados
+            {"Ver Resultados"}
           </Button>
         </div>
       </div>
@@ -112,14 +111,18 @@ const Votar = () => {
   return (
     <div className="max-w-4xl mx-auto">
       <div className="mb-5">
-        <BackButton to="/ciudadano/elecciones" label="Volver a elecciones" />
+        <BackButton to="/ciudadano/elecciones" label={"Volver a elecciones"} />
       </div>
 
       <div class="flex justify-between items-center mb-3 ">
         <div>
           <h1 class="text-3xl font-bold text-blue-800 dark:text-blue-400">
-            🗳️ {eleccion?.titulo}
+            <Vote className="w-8 h-8 inline mr-2" aria-hidden="true" />
+            {eleccion?.titulo}
           </h1>
+          <p class="text-blue-600 dark:text-blue-200 mt-1 text-sm font-medium">
+            País: {eleccion?.pais || eleccion?.paisPrincipal || "-"}
+          </p>
           <p class="text-blue-600 dark:text-blue-200 mt-1 text-sm">
             {eleccion?.descripcion}
           </p>
@@ -128,7 +131,7 @@ const Votar = () => {
 
       {/* Lista de candidatos */}
       <h2 className="text-lg font-semibold text-gray-700 dark:text-gray-200 mb-4">
-        Selecciona tu candidato:
+        {"Selecciona tu candidato:"}
       </h2>
 
       {candidatos.length === 0 ? (
@@ -185,9 +188,9 @@ const Votar = () => {
             onClick={handleVotar}
             disabled={!candidatoSelec || votando}
             loading={votando}
-            variant="success"
+            variant="ghost"
             size="lg"
-            className="w-full shadow-lg"
+            className="w-full shadow-lg "
           >
             {votando
               ? "Registrando voto..."

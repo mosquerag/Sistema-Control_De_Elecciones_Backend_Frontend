@@ -20,22 +20,22 @@ import { verifyToken, verifyAdmin } from '../middlewares/verifyToken.js';
 const router = express.Router();
 
 // ═══════════════════════════════════════════════════════════════════════
-// RUTAS PÚBLICAS
+// RUTAS PROTEGIDAS (ADMIN)
 // ═══════════════════════════════════════════════════════════════════════
 
 /**
  * @route GET /api/tipos-elecciones
- * @description Obtener todos los tipos de elección
- * @access Público
+ * @description Obtener todos los tipos de elección (filtrado por país del admin)
+ * @access Privado (admin)
  */
-router.get('/', getTiposEleccion);
+router.get('/', verifyToken, verifyAdmin, getTiposEleccion);
 
 /**
  * @route GET /api/tipos-elecciones/:id
- * @description Obtener tipo de elección por ID
- * @access Público
+ * @description Obtener tipo de elección por ID (validando país)
+ * @access Privado (admin)
  */
-router.get('/:id', getTipoEleccionById);
+router.get('/:id', verifyToken, verifyAdmin, getTipoEleccionById);
 
 // ═══════════════════════════════════════════════════════════════════════
 // RUTAS SOLO ADMIN

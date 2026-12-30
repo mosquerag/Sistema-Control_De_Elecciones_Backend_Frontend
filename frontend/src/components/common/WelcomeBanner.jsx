@@ -1,14 +1,16 @@
-
 const WelcomeBanner = ({
-  nombre = "Usuario",
-  subtitle = "Tu voz importa. ¡Ejerce tu derecho al voto!",
+  nombre,
+  subtitle,
 }) => {
+  const name = nombre || "Usuario";
   return (
-    <div className="text-center text-white mb-12">
-      <h1 className="text-3xl md:text-4xl font-bold text-blue-900 dark:text-slate-100 mb-2">
-        Bienvenido, {nombre}
+    <div className="text-left mb-6">
+      <h1 className="text-2xl md:text-3xl font-semibold text-blue-600 dark:text-blue-400 mb-1.5">
+        {`Bienvenido, ${name}`}
       </h1>
-      <p className="text-lg text-blue-700 dark:text-blue-400">{subtitle}</p>
+      <p className="text-sm md:text-base !text-slate-600 dark:!text-slate-300">
+        {subtitle || "Tu voz importa. ¡Ejerce tu derecho al voto!"}
+      </p>
     </div>
   );
 };

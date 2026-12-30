@@ -8,12 +8,14 @@ import Button from "@/components/common/Button";
 import Label from "@/components/common/Label";
 import ThemeToggle from "@/components/ThemeToggle";
 import { mostrarAlerta, alertaPerfilPendiente } from "@/utils/alertas";
+import { mostrarErrorOAuthEnURL } from "@/config/googleOAuth";
+import { Crown, UserRound, Medal } from "lucide-react";
 
 const LOGIN_CONFIG = {
   admin: {
     title: "Iniciar Sesión Administrador",
     subtitle: "Acceso al panel administrativo",
-    icon: "👨‍💼",
+    icon: Crown,
     fields: [
       {
         name: "email",
@@ -34,7 +36,7 @@ const LOGIN_CONFIG = {
   ciudadano: {
     title: "Iniciar Sesión Ciudadano",
     subtitle: "Acceso al sistema de votación",
-    icon: "👤",
+    icon: UserRound,
     fields: [
       {
         name: "cedula",
@@ -56,7 +58,7 @@ const LOGIN_CONFIG = {
   candidato: {
     title: "Iniciar Sesión Candidato",
     subtitle: "Acceso al panel del candidato",
-    icon: "🎖️",
+    icon: Medal,
     fields: [
       {
         name: "cedula",
@@ -92,15 +94,21 @@ const LoginForm = ({
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState({});
 
+  // Mostrar errores de Google OAuth devueltos por el backend
+  useEffect(() => {
+    mostrarErrorOAuthEnURL();
+  }, []);
+
   // Inicializar campos vacíos
+  const { fields } = config;
   useEffect(() => {
     const initialData = {};
-    config.fields.forEach((field) => {
+    fields.forEach((field) => {
       initialData[field.name] = "";
     });
     setFormData(initialData);
     setErrors({});
-  }, [userType]);
+  }, [fields]);
 
   // Redirigir si ya está autenticado
   useEffect(() => {
@@ -152,9 +160,9 @@ const LoginForm = ({
       }
 
       if (field.name === "password" && valor) {
-        if (valor.length < 6) {
+        if (valor.length < 8) {
           nuevosErrores.password =
-            "La contraseña debe tener al menos 6 caracteres";
+            "La contraseña debe tener al menos 8 caracteres";
           valido = false;
         }
       }
@@ -216,12 +224,37 @@ const LoginForm = ({
       );
       setTimeout(() => navigate(successRoute, { replace: true }), 600);
     } catch (error) {
+      const data = error?.response?.data;
+      const code = data?.code || data?.error;
       const mensaje =
-        error?.response?.data?.message ||
+        data?.message ||
         error?.message ||
         "Credenciales incorrectas. Verifica tus datos.";
 
-      mostrarAlerta("error", "Error de autenticación", mensaje);
+      if (code === "MISSING_FIELDS") {
+        const campo = data?.field || (userType === "admin" ? "email" : "cedula");
+        setErrors((prev) => ({ ...prev, [campo]: mensaje }));
+      } else if (code === "INVALID_CREDENTIALS") {
+        setErrors((prev) => ({
+          ...prev,
+          password: "La contraseña es incorrecta.",
+        }));
+      } else if (data?.field) {
+        setErrors((prev) => ({ ...prev, [data.field]: mensaje }));
+      }
+
+      const tituloPorCodigo = {
+        MISSING_FIELDS: "Datos obligatorios",
+        INVALID_CREDENTIALS: "Credenciales incorrectas",
+        PENDING_APPROVAL: "Cuenta pendiente",
+        ACCOUNT_REJECTED: "Cuenta rechazada",
+        ACCOUNT_BLOCKED: "Cuenta bloqueada",
+      };
+      mostrarAlerta(
+        "error",
+        tituloPorCodigo[code] || "Error de autenticación",
+        mensaje,
+      );
     } finally {
       setLoading(false);
     }
@@ -231,8 +264,8 @@ const LoginForm = ({
 
   return (
     <div
-      className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-100 to-indigo-100
-                    dark:from-blue-900 dark:to-slate-800 px-4 py-8"
+      className="min-h-screen flex items-center justify-center bg-gradient-to-br bg-white dark:bg-black
+                    px-4 py-8"
     >
       {/* Botón de tema */}
       <div className="fixed top-4 right-4 z-50">
@@ -263,12 +296,13 @@ const LoginForm = ({
         )}
 
         <div
-          className="bg-white dark:bg-slate-900/95
-                       border border-blue-500 dark:border-blue-400 rounded-2xl shadow-xl p-8"
+          className="bg-white dark:bg-slate-900/95 border border-blue-100 dark:border-blue-950 rounded-2xl shadow-xl p-8"
         >
           {/* Header */}
           <div className="text-center mb-8">
-            <div className="text-6xl mb-4">{config.icon}</div>
+            <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-blue-100 dark:bg-slate-800 flex items-center justify-center">
+              <config.icon className="w-8 h-8 text-blue-700 dark:text-blue-300" aria-hidden="true" />
+            </div>
             <h1 className="text-3xl font-bold text-blue-900 dark:text-blue-200 mb-2">
               {config.title}
             </h1>
@@ -281,16 +315,7 @@ const LoginForm = ({
           {allowGoogleLogin && (
             <>
               <div className="mb-6">
-                {/* <GoogleLoginButton
-                  rol={userType}
-                  texto="Continuar con Google"
-                  fullWidth
-                /> */}
-
-                <GoogleLoginButton
-                  texto="Continuar con Google"
-                  fullWidth
-                />
+                <GoogleLoginButton texto="Continuar con Google" fullWidth />
               </div>
               <div className="relative my-6">
                 <div className="absolute inset-0 flex items-center">

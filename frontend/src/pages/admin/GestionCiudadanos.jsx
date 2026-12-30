@@ -16,7 +16,6 @@ import {
   mostrarAlerta,
 } from "@/utils/alertas";
 import { registerCiudadanoByAdmin } from '@/api/auth';
-
 export default function GestionCiudadanos() {
   const [ciudadanos, setCiudadanos] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -51,14 +50,20 @@ export default function GestionCiudadanos() {
       // DESPUÉS
       if (ciudadanoEditar) {
         await updateUsuario(ciudadanoEditar._id, formData);
+        mostrarAlerta(
+          "success",
+          "Ciudadano actualizado",
+          "Actualizado exitosamente",
+        );
       } else {
-        await registerCiudadanoByAdmin(formData);
+        const response = await registerCiudadanoByAdmin(formData);
+        mostrarAlerta(
+          "success",
+          "Ciudadano creado",
+          response?.message ||
+            "Creado exitosamente. Copia la contraseña temporal mostrada.",
+        );
       }
-      mostrarAlerta(
-        "success",
-        "Ciudadano actualizado",
-        "Actualizado exitosamente",
-      );
       setModalOpen(false);
       setEditar(null);
       loadCiudadanos();
@@ -93,7 +98,7 @@ export default function GestionCiudadanos() {
       <BackButton to="/admin/dashboard" />    
       <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-6 mt-2">
         <PageHeader
-          title="Gestión de Ciudadanos"
+          title={"Gestionar Ciudadanos"}
           description={`${ciudadanos.length} ciudadano${ciudadanos.length !== 1 ? "s" : ""} registrado${ciudadanos.length !== 1 ? "s" : ""}`}
         />
         <Button
@@ -105,7 +110,7 @@ export default function GestionCiudadanos() {
           className="flex items-center gap-2 flex-shrink-0"
         >
           <Plus className="w-5 h-5" />
-          Nuevo Ciudadano
+          {"Nuevo"}
         </Button>
       </div>
       {ciudadanos.length > 0 ? (
@@ -132,6 +137,7 @@ export default function GestionCiudadanos() {
         }}
       >
         <CiudadanoForm
+          key={ciudadanoEditar?._id || "nuevo"}
           ciudadano={ciudadanoEditar}
           onSubmit={handleSubmit}
           onCancel={() => {

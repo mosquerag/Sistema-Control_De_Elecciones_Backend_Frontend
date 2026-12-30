@@ -104,8 +104,6 @@ const VARIANTS = {
 
 const StatusBadge = ({
   status,
-  trueLabel = "Activo",
-  falseLabel = "Inactivo",
   className = "",
 }) => {
   // ── Boolean ───────────────────────────────────
@@ -121,7 +119,7 @@ const StatusBadge = ({
           ${variant.bg} ${variant.text} ${className}
         `}
       >
-        {status ? trueLabel : falseLabel}
+        {status ? "Activo" : "Inactivo"}
       </span>
     );
   }

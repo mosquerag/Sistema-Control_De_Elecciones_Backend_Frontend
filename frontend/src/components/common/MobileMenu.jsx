@@ -13,42 +13,40 @@ export default function MobileMenu({ menuOpen, setMenuOpen }) {
       {/* ── Header con X ── */}
       <div className="flex justify-end mb-8">
         <button
+          type="button"
           onClick={() => setMenuOpen(false)}
+          aria-label={"Cerrar menú"}
           className="w-10 h-10 rounded-full bg-slate-900 dark:bg-slate-700 hover:bg-slate-800 dark:hover:bg-slate-700 flex items-center justify-center transition-colors"
         >
-          <X className="w-5 h-5 text-blue-600 dark:text-blue-200" />
+          <X className="w-5 h-5 text-blue-600 dark:text-blue-200" aria-hidden="true" />
         </button>
       </div>
 
       {/* ── Navegación ── */}
-      <nav className="flex flex-col space-y-3 flex-1">
+      <nav className="flex flex-col space-y-3 flex-1" aria-label={"Menú"}>
         <HashLink smooth to="/#inicio" onClick={() => setMenuOpen(false)}>
-          <Button text="Inicio" className="w-full !bg-slate-800 dark:!bg-blue-900 border border-blue-600 hover:bg-slate-300 dark:hover:bg-slate-700" />
+          <Button text={"Inicio"} className="w-full !bg-blue-800 dark:!bg-blue-900 border border-blue-600 dark:border-blue-900 hover:bg-slate-300 dark:hover:bg-slate-700" />
         </HashLink>
 
         <HashLink smooth to="/#caracteristicas" onClick={() => setMenuOpen(false)}>
-          <Button text="Características" className="w-full !bg-slate-800 dark:!bg-blue-900 border border-blue-600 hover:bg-slate-300 dark:hover:bg-slate-700" />
+          <Button text={"Características"} className="w-full !bg-blue-800 dark:!bg-blue-900 border border-blue-600 dark:border-blue-900 hover:bg-slate-300 dark:hover:bg-slate-700" />
         </HashLink>
 
         <HashLink smooth to="/#contacto" onClick={() => setMenuOpen(false)}>
-          <Button text="Contacto" className="w-full !bg-slate-800 dark:!bg-blue-900 border border-blue-600 hover:bg-slate-300 dark:hover:bg-slate-700" />
+          <Button text={"Contacto"} className="w-full !bg-blue-800 dark:!bg-blue-900 border border-blue-600 dark:border-blue-900 hover:bg-slate-300 dark:hover:bg-slate-700" />
         </HashLink>
 
-        {/* <HashLink smooth to="/#registrarse" onClick={() => setMenuOpen(false)}>
-          <Button text="Registrarse" className="w-full !bg-slate-800 dark:!bg-blue-900 border border-blue-600 hover:bg-slate-300 dark:hover:bg-slate-700" />
-        </HashLink> */}
-
         <HashLink smooth to="/Registrarse" onClick={() => setMenuOpen(false)}>
-          <Button text="Registrarse" className="w-full !bg-slate-800 dark:!bg-blue-900 border border-blue-600 hover:bg-slate-300 dark:hover:bg-slate-700" />
+          <Button text={"Registrarse"} className="w-full !bg-blue-800 dark:!bg-blue-900 border border-blue-600 dark:border-blue-900 hover:bg-slate-300 dark:hover:bg-slate-700" />
         </HashLink>
 
         <Link to="/Iniciosesion" onClick={() => setMenuOpen(false)}>
-          <Button text="Iniciar Sesión" className="w-full !bg-slate-800 dark:!bg-blue-900 border border-blue-600 hover:bg-slate-300 dark:hover:bg-slate-700" />
+          <Button text={"Iniciar Sesión"} className="w-full !bg-blue-800 dark:!bg-blue-900 border border-blue-600 dark:border-blue-900 hover:bg-slate-300 dark:hover:bg-slate-700" />
         </Link>
       </nav>
 
-      {/* ── Toggle tema ── */}
-      <div className="flex justify-center pb-4">
+      {/* ── Tema e idioma ── */}
+      <div className="flex justify-center gap-3 pb-4">
         <ThemeToggle />
       </div>
 

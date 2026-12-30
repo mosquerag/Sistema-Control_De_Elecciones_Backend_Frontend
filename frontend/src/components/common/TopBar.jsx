@@ -10,10 +10,12 @@ import { NotificationPanel } from "./NotificationPanel";
 import { ConfiguracionPerfil } from "@/pages/perfil/ConfiguracionPerfil";
 import ThemeToggle from "../ThemeToggle";
 import Avatar from "@/components/common/Avatar";
-
 export function TopBar({ userData, isMobile, onMenuToggle }) {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
+  const rolLabel = user?.rol
+    ? (({admin:"admin",ciudadano:"ciudadano",candidato:"candidato"})[user.rol] ?? user.rol)
+    : "";
 
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [perfilModalOpen, setPerfilModalOpen] = useState(false);
@@ -24,7 +26,10 @@ export function TopBar({ userData, isMobile, onMenuToggle }) {
   // Cargar contador de notificaciones (solo admin)
   useEffect(() => {
     const loadNotificationCount = async () => {
-      if (user?.rol !== "admin") return;
+      if (user?.rol !== "admin") {
+        setNotificationCount(0);
+        return;
+      }
       try {
         const response = await getNotificaciones();
         const notifs = response.data || response;
@@ -40,7 +45,7 @@ export function TopBar({ userData, isMobile, onMenuToggle }) {
       }
     };
     loadNotificationCount();
-  }, [user?.rol]);
+  }, [user?.rol, user?._id, user?.pais]);
 
   // Recargar contador al cerrar panel
   const handleCloseNotificationPanel = async () => {
@@ -96,8 +101,9 @@ export function TopBar({ userData, isMobile, onMenuToggle }) {
                 onClick={onMenuToggle}
                 className="p-2 hover:bg-slate-100 dark:hover:bg-slate-700
                            rounded-lg transition-colors duration-200 md:hidden"
+                aria-label={"Abrir menú"}
               >
-                <Menu className="w-5 h-5 text-slate-600 dark:text-slate-300" />
+                <Menu className="w-5 h-5 text-slate-600 dark:text-slate-300" aria-hidden="true" />
               </button>
             )}
           </div>
@@ -109,8 +115,10 @@ export function TopBar({ userData, isMobile, onMenuToggle }) {
                 onClick={() => setNotificationPanelOpen(!notificationPanelOpen)}
                 className="relative p-2 hover:bg-blue-500/50 dark:hover:bg-blue-800/50
                            rounded-lg transition-colors duration-200"
+                aria-label={"Ver notificaciones"}
+                aria-expanded={notificationPanelOpen}
               >
-                <Bell className="w-5 h-5 md:w-6 md:h-6 text-blue-700 dark:text-blue-300" />
+                <Bell className="w-5 h-5 md:w-6 md:h-6 text-blue-700 dark:text-blue-300" aria-hidden="true" />
                 {notificationCount > 0 && (
                   <span
                     className="
@@ -126,7 +134,7 @@ export function TopBar({ userData, isMobile, onMenuToggle }) {
               </button>
             )}
 
-            {/* ── THEME TOGGLE ────────────────────────────────────── */}
+            {/* ── TEMA ──────────────────────────────────── */}
             <ThemeToggle variant="icon" />
 
             {/* Separador visual */}
@@ -139,6 +147,8 @@ export function TopBar({ userData, isMobile, onMenuToggle }) {
                 className="flex items-center space-x-2 md:space-x-3
                            hover:bg-slate-100 dark:hover:bg-slate-700
                            rounded-xl px-3 py-1 transition-all duration-200"
+                aria-expanded={profileMenuOpen}
+                aria-haspopup="menu"
               >
                 {/* Avatar con iniciales */}
                 <div className="relative flex-shrink-0">
@@ -173,12 +183,13 @@ export function TopBar({ userData, isMobile, onMenuToggle }) {
                     {user?.nombre || userData.name}
                   </p>
                   <p className="text-xs text-blue-700 dark:text-blue-300 truncate">
-                    {user?.rol}
+                    {rolLabel}
                   </p>
                 </div>
 
                 {/* Chevron */}
                 <svg
+                  aria-hidden="true"
                   className={`
                     w-3 h-3 md:w-4 md:h-4 text-slate-400 dark:text-slate-500
                     transition-transform duration-200 hidden sm:block
@@ -222,7 +233,7 @@ export function TopBar({ userData, isMobile, onMenuToggle }) {
                           {user?.nombre || userData.name}
                         </p>
                         <p className="text-xs text-slate-500 dark:text-slate-400">
-                          {user?.rol}
+                          {rolLabel}
                         </p>
                       </div>
                     </div>
@@ -239,9 +250,9 @@ export function TopBar({ userData, isMobile, onMenuToggle }) {
                                  hover:bg-slate-50 dark:hover:bg-slate-700
                                  transition-colors duration-150"
                     >
-                      <User className="w-5 h-5 text-slate-600 dark:text-slate-400 flex-shrink-0" />
+                      <User className="w-5 h-5 text-slate-600 dark:text-slate-400 flex-shrink-0" aria-hidden="true" />
                       <span className="text-sm text-slate-700 dark:text-slate-200 text-left">
-                        Ver perfil
+                        {"Ver perfil"}
                       </span>
                     </button>
 
@@ -254,9 +265,9 @@ export function TopBar({ userData, isMobile, onMenuToggle }) {
                                  hover:bg-slate-50 dark:hover:bg-slate-700
                                  transition-colors duration-150"
                     >
-                      <Settings className="w-5 h-5 text-slate-600 dark:text-slate-400 flex-shrink-0" />
+                      <Settings className="w-5 h-5 text-slate-600 dark:text-slate-400 flex-shrink-0" aria-hidden="true" />
                       <span className="text-sm text-slate-700 dark:text-slate-200 text-left">
-                        Configuración de cuenta
+                        {"Configuración de cuenta"}
                       </span>
                     </button>
                   </div>
@@ -270,6 +281,7 @@ export function TopBar({ userData, isMobile, onMenuToggle }) {
                                  transition-colors duration-150 group"
                     >
                       <LogOut
+                        aria-hidden="true"
                         className="w-5 h-5 text-slate-600 dark:text-slate-400
                                          group-hover:text-red-600 dark:group-hover:text-red-400
                                          flex-shrink-0 transition-colors"
@@ -279,7 +291,7 @@ export function TopBar({ userData, isMobile, onMenuToggle }) {
                                        group-hover:text-red-600 dark:group-hover:text-red-400
                                        text-left font-medium transition-colors"
                       >
-                        Cerrar sesión
+                        {"Cerrar sesión"}
                       </span>
                     </button>
                   </div>
@@ -294,7 +306,7 @@ export function TopBar({ userData, isMobile, onMenuToggle }) {
       <Modal
         isOpen={perfilModalOpen}
         onClose={() => setPerfilModalOpen(false)}
-        title="Mi Perfil"
+        title={"Mi Perfil"}
       >
         <DetallesUsuarios
           usuario={{

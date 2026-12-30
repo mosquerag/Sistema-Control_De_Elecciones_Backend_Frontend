@@ -1,5 +1,5 @@
 import React from "react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { getResultadosCandidato } from "@/api/estadisticas";
 import { mostrarAlerta } from "@/utils/alertas";
 import Loader from "@/components/common/Loader";
@@ -8,13 +8,12 @@ import BackButton from "@/components/common/BackButton";
 import Button from "@/components/common/Button";
 import Avatar from "@/components/common/Avatar";
 import { RefreshCw, Info, Trophy } from "lucide-react";
-
 const MisResultados = () => {
   const [resultados, setResultados] = useState(null);
   const [loading, setLoading] = useState(true);
   const [actualizando, setActualiz] = useState(false);
 
-  const loadResultados = async ({ showAlert = false } = {}) => {
+  const loadResultados = useCallback(async ({ showAlert = false } = {}) => {
     if (showAlert) setActualiz(true);
     try {
       const res = await getResultadosCandidato();
@@ -25,20 +24,20 @@ const MisResultados = () => {
       if (showAlert)
         mostrarAlerta(
           "error",
-          "Error",
+          "Ocurrió un error",
           "No se pudieron actualizar los resultados",
         );
     } finally {
       setLoading(false);
       setActualiz(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     loadResultados();
     const interval = setInterval(() => loadResultados(), 30000);
     return () => clearInterval(interval);
-  }, []);
+  }, [loadResultados]);
 
   if (loading) return <Loader fullScreen />;
 
@@ -78,7 +77,7 @@ const MisResultados = () => {
       </div>
 
       <PageHeader
-        title="Mis Resultados"
+        title={"Mis Resultados"}
         action={
           <Button
             onClick={() => loadResultados({ showAlert: true })}
@@ -95,9 +94,9 @@ const MisResultados = () => {
       />
 
       {resultados && (
-        <div className="bg-blue-200 dark:bg-blue-800/60 border border-blue-500 dark:border-blue-700 rounded-2xl overflow-hidden">
+        <div className="bg-white dark:bg-blue-900/20 border border-slate-200 dark:border-slate-700 rounded-2xl overflow-hidden">
           {/* ── Header ── */}
-          <div className="flex items-center justify-between px-6 py-4 border-b border-blue-500 dark:border-blue-600">
+          <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-700">
             <div>
               <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">
                 Mis resultados
@@ -115,7 +114,7 @@ const MisResultados = () => {
           {/* ── Body ── */}
           <div className="flex flex-col md:flex-row">
             {/* Columna izquierda */}
-            <div className="flex flex-col items-center justify-center gap-4 px-6 py-6 border-b md:border-b-0 md:border-r border-blue-500 dark:border-blue-600 md:min-w-[200px]">
+            <div className="flex flex-col items-center justify-center gap-4 px-6 py-6 border-b md:border-b-0 md:border-r border-slate-200 dark:border-slate-700 md:min-w-[200px]">
               <div className="relative w-28 h-28">
                 <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
                   <circle
@@ -125,7 +124,7 @@ const MisResultados = () => {
                     fill="none"
                     stroke="currentColor"
                     strokeWidth="8"
-                    className="text-white dark:text-slate-400"
+                    className="text-slate-200 dark:text-slate-400"
                   />
                   <circle
                     cx="50"
@@ -191,7 +190,7 @@ const MisResultados = () => {
                   return (
                     <div
                       key={item.candidato._id}
-                      className={`flex items-center gap-3 py-3 border-b border-blue-500 dark:border-blue-700 last:border-0 ${
+                      className={`flex items-center gap-3 py-3 border-b border-slate-200 dark:border-slate-700 last:border-0 ${
                         esTu
                           ? "rounded-xl bg-green-200 dark:bg-green-700/70 px-3 -mx-3"
                           : ""
@@ -245,7 +244,7 @@ const MisResultados = () => {
                 })}
               </div>
 
-              <div className="flex justify-between items-center pt-4 mt-4 border-t border-blue-500 dark:border-blue-600">
+              <div className="flex justify-between items-center pt-4 mt-4 border-t border-slate-200 dark:border-slate-700">
                 <span className="text-xs text-slate-700 dark:text-slate-300">
                   Total votantes en esta elección
                 </span>

@@ -28,7 +28,7 @@ const Card = ({
     return (
       <div
         className={`
-          rounded-2xl p-6
+          rounded-xl p-5
           ${VARIANTS[variant] || VARIANTS.default}
           ${hoverClass}
           ${className}
@@ -54,7 +54,7 @@ const Card = ({
                 key={i}
                 className="flex items-start gap-2 text-sm text-slate-600 dark:text-slate-400"
               >
-                <span className="mt-1 w-1.5 h-1.5 rounded-full bg-[#314e6e] dark:bg-blue-400 flex-shrink-0" />
+                <span className="mt-1 w-1.5 h-1.5 rounded-full bg-blue-500 dark:bg-blue-400 flex-shrink-0" />
                 {item}
               </li>
             ))}
@@ -68,7 +68,7 @@ const Card = ({
   return (
     <div
       className={`
-        rounded-2xl p-6
+        rounded-xl p-5
         ${VARIANTS[variant] || VARIANTS.default}
         ${hoverClass}
         ${className}

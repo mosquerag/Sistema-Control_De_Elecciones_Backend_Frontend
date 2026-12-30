@@ -1,4 +1,4 @@
-import Swal from "sweetalert2";
+﻿import Swal from "sweetalert2";
 import { toast } from "react-toastify";
 import "sweetalert2/dist/sweetalert2.min.css";
 
@@ -70,6 +70,10 @@ export const mostrarAlerta = (icono, titulo, mensaje = "", timer = null) => {
       : iconoFinal === "success" || iconoFinal === "info"
         ? 2500
         : undefined;
+
+  if (Swal.isVisible()) {
+    Swal.close();
+  }
 
   return Swal.fire({
     title: titulo,
@@ -158,7 +162,7 @@ export const confirmarLogout = (onConfirm) => {
  */
 export const manejarErrorApi = (
   error,
-  mensajeFallback = "Ocurrió un error inesperado",
+  mensajeFallback = "Ocurrió un error",
 ) => {
   const mensaje =
     error?.response?.data?.message ||
@@ -180,17 +184,14 @@ export const alertaPerfilPendiente = (rol) => {
   const theme = getSwalTheme();
 
   const mensajesPorRol = {
-    admin:
-      "Tu cuenta fue creada por un administrador. Por favor cambia tu contraseña temporal y completa tu información de perfil.",
-    ciudadano:
-      "Tu cuenta fue creada por un administrador. Por favor completa tu información de perfil.",
-    candidato:
-      "Tu cuenta fue creada por un administrador. Por favor completa tu información de perfil.",
+    admin: "Debes completar tu información de perfil.",
+    ciudadano: "Debes completar tu información de perfil.",
+    candidato: "Debes completar tu información de perfil.",
   };
 
   return Swal.fire({
     icon: "warning",
-    title: "⚠️ Perfil Incompleto",
+    title: "Perfil incompleto",
     text: mensajesPorRol[rol] || "Debes completar tu información de perfil.",
     confirmButtonText: "Completar ahora",
     allowOutsideClick: false,

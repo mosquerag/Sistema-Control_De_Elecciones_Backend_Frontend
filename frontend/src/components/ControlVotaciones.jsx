@@ -38,7 +38,7 @@ function ControlVotaciones() {
   return (
     <div
       id="inicio"
-      className="w-full flex flex-col items-center justify-center p-0 space-y-10 py-10 px-4 bg-slate-200/15 dark:bg-slate-700/80"
+      className="w-full flex flex-col items-center justify-center p-0 space-y-10 py-10 px-4 bg-white dark:bg-black"
     >
       <div className=" max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-14 items-center">
         {/* LEFT */}

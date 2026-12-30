@@ -129,12 +129,13 @@ export default function GestionUsuarios() {
     );
   };
 
-   // Usa registerAdminByAdmin — datos mínimos, contraseña = cédula
+  // Usa registerAdminByAdmin: el backend genera una contraseña temporal aleatoria
   const handleCreateAdmin = async (formData) => {
     try {
-      await registerAdminByAdmin(formData);
+      const response = await registerAdminByAdmin(formData);
       toastExito(
-        `Administrador "${formData.nombre}" creado. Contraseña temporal: ${formData.cedula}`
+        response?.message ||
+          `Administrador "${formData.nombre}" creado. Copia la contraseña temporal mostrada.`
       );
       setModalCrearAdmin(false);
       loadUsuarios();

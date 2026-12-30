@@ -1,6 +1,7 @@
 import API from './axios';
 
-// ── Registro público ────────────────────────────────────────────────────
+// ── Registro público (sin token) ───────────────────────────────────────
+// Admin: cuenta activa al instante. Ciudadano/candidato: pendiente de aprobación.
 
 export const registerAdmin = async (data) => {
   const response = await API.post('/auth/register/admin', data);
@@ -74,16 +75,22 @@ export const verifyToken = async () => {
 //   localStorage.removeItem('token');
 // };
 
-export const logout = () => {
-  document.cookie = 'access_token=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
-  localStorage.removeItem('user');
+export const logout = async () => {
+  const response = await API.post('/auth/logout');
+  return response.data;
+};
+
+export const completarPerfilGoogle = async (datos) => {
+  const response = await API.post('/auth/google/register', datos);
+  return response.data;
 };
 
 export const verifyIdentity = async (cedula, email) => {
   const response = await API.post('/auth/verify-identity', { cedula, email });
   return response.data;
 };
-export const resetPassword = async (resetToken, passwordNueva, confirmPassword) => {
-  const response = await API.post('/auth/reset-password', { resetToken, passwordNueva, confirmPassword });
+
+export const resetPassword = async (passwordNueva, confirmPassword) => {
+  const response = await API.post('/auth/reset-password', { passwordNueva, confirmPassword });
   return response.data;
 };

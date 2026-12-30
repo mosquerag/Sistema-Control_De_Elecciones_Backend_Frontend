@@ -29,10 +29,12 @@ beforeEach(async () => {
 const crearEleccionDePrueba = async () => {
   const tipo = await TipoEleccion.create({
     nombre: "Presidencial " + Math.random().toString(36).slice(2),
+    pais: "Colombia",
   });
   return Eleccion.create({
     titulo: "Elección de prueba " + Math.random().toString(36).slice(2),
     idTipoEleccion: tipo._id,
+    pais: "Colombia",
     fechaInicio: new Date(Date.now() - 1000 * 60 * 60), // empezó hace 1h
     fechaFin: new Date(Date.now() + 1000 * 60 * 60), // termina en 1h
   });

@@ -3,6 +3,7 @@ import {
   getResultadosEleccion,
   getResultadosCandidato,
   getEvolucionVotos,
+  getParticipacionEleccion,
 } from '../controllers/estadisticasController.js';
 import { verifyToken, verifyAdmin } from '../middlewares/verifyToken.js';
 
@@ -18,6 +19,8 @@ const router = express.Router();
  * @access Privado (cualquier usuario autenticado)
  */
 router.get('/eleccion/:idEleccion', verifyToken, getResultadosEleccion);
+
+router.get('/participacion/:idEleccion', verifyToken, getParticipacionEleccion);
 
 /**
  * @route GET /api/estadisticas/candidato

@@ -1,11 +1,12 @@
 import { ROUTES } from './constants';
+import { Crown, Vote, Target } from 'lucide-react';
 
 // Configuración de tipos de usuario para la página Home
 export const USER_TYPES = {
   ADMIN: {
     id: 'admin',
     title: 'Administrador',
-    icon: '👑',
+    icon: Crown,
     description: 'Gestiona elecciones, candidatos y resultados',
     route: ROUTES.LOGIN_ADMIN,
     // Agregar ruta de registro (opcional para admin)
@@ -16,7 +17,7 @@ export const USER_TYPES = {
   CIUDADANO: {
     id: 'ciudadano',
     title: 'Ciudadano',
-    icon: '🗳️',
+    icon: Vote,
     description: 'Vota por tus candidatos favoritos',
     route: ROUTES.LOGIN_CIUDADANO,
     showRegister: true,
@@ -25,7 +26,7 @@ export const USER_TYPES = {
   CANDIDATO: {
     id: 'candidato',
     title: 'Candidato',
-    icon: '🎯',
+    icon: Target,
     description: 'Consulta tus resultados en tiempo real',
     route: ROUTES.LOGIN_CANDIDATO,
     // Agregar opción de registro para candidatos

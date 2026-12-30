@@ -78,10 +78,27 @@ export const verifyToken = async (req, res, next) => {
     const usuario = await Usuario.findById(decoded.id).select('-password');
 
     if (!usuario) {
-      return res.status(404).json({
+      return res.status(401).json({
         success: false,
-        message: 'Usuario no encontrado.',
+        message: 'Sesión no válida. Inicia sesión nuevamente.',
         error: 'USER_NOT_FOUND',
+      });
+    }
+
+    // El token válido no basta: la cuenta debe seguir activa y no eliminada.
+    if (usuario.eliminado || !usuario.activo || usuario.estado === 'bloqueado') {
+      return res.status(403).json({
+        success: false,
+        message: 'Tu cuenta está bloqueada o inactiva. Contacta al administrador.',
+        error: 'ACCOUNT_BLOCKED',
+      });
+    }
+
+    if (usuario.estado === 'rechazado') {
+      return res.status(403).json({
+        success: false,
+        message: 'Tu cuenta fue rechazada.',
+        error: 'ACCOUNT_REJECTED',
       });
     }
 
@@ -92,12 +109,45 @@ export const verifyToken = async (req, res, next) => {
 
     next();
   } catch (error) {
-    console.error('Error en verifyToken:', error);
+    console.error('Error en verifyToken:', error.message);
     res.status(500).json({
       success: false,
       message: 'Error al verificar token.',
-      error: error.message,
+      error: 'SERVER_ERROR',
     });
+  }
+};
+
+// ═══════════════════════════════════════════════════════════════════════
+// MIDDLEWARE: VERIFICAR TOKEN OPCIONAL (NO BLOQUEA SI NO HAY SESIÓN)
+// ═══════════════════════════════════════════════════════════════════════
+
+export const verifyTokenOptional = async (req, _res, next) => {
+  try {
+    const token = extraerToken(req);
+    if (!token) return next();
+
+    let decoded;
+    try {
+      decoded = jwt.verify(token, process.env.JWT_SECRET);
+    } catch {
+      // Token inválido/expirado: continuar como anónimo para no romper flujos públicos.
+      return next();
+    }
+
+    const usuario = await Usuario.findById(decoded.id).select("-password");
+    if (!usuario) return next();
+    if (usuario.eliminado || !usuario.activo || usuario.estado === "bloqueado" || usuario.estado === "rechazado") {
+      return next();
+    }
+
+    req.user = usuario;
+    req.userId = usuario._id;
+    req.userRol = usuario.rol;
+    return next();
+  } catch {
+    // Nunca bloquear un endpoint público por un fallo de autenticación opcional.
+    return next();
   }
 };
 
@@ -346,6 +396,7 @@ export const verifyPropiedad = (paramName = 'id') => {
 
 export default {
   verifyToken,
+  verifyTokenOptional,
   verifyEstadoActivo,
   verifyAdmin,
   verifyCiudadano,

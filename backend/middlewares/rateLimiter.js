@@ -25,6 +25,7 @@ const buildHandler = (mensaje) => (req, res) => {
 export const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutos
   max: 10, // máximo 10 intentos
+  // nmax: process.env.NODE_ENV === "production" ? 10 : 200,
   standardHeaders: true,
   legacyHeaders: false,
   skipSuccessfulRequests: true, // No cuenta los logins exitosos
@@ -44,6 +45,7 @@ export const loginLimiter = rateLimit({
 export const registerLimiter = rateLimit({
   windowMs: 60 * 60 * 1000, // 1 hora
   max: 5,
+  // max: process.env.NODE_ENV === "production" ? 5 : 200,
   standardHeaders: true,
   legacyHeaders: false,
   handler: buildHandler(

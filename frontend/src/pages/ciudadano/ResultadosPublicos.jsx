@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { getResultadosEleccion } from "@/api/estadisticas";
+import { getElecciones } from "@/api/elecciones";
 import { mostrarAlerta } from "@/utils/alertas";
 import Loader from "@/components/common/Loader";
 import BackButton from "@/components/common/BackButton";
@@ -78,22 +79,49 @@ const DonutChart = ({ resultados }) => {
 
 const ResultadosPublicos = () => {
   const { idEleccion } = useParams();
+  const navigate = useNavigate();
+  const loadedResultRef = useRef(null);
+  const redirectingRef = useRef(false);
   const [resultados, setResultados] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    redirectingRef.current = false;
+    loadedResultRef.current = null;
     const loadResultados = async () => {
+      if (redirectingRef.current || loadedResultRef.current === idEleccion) return;
+      loadedResultRef.current = idEleccion;
       try {
+        setLoading(true);
+        const eleccionesRes = await getElecciones();
+        const lista = eleccionesRes.data?.data || eleccionesRes.data || [];
+        const perteneceAlPais = Array.isArray(lista) && lista.some((eleccion) =>
+          String(eleccion._id) === String(idEleccion),
+        );
+        if (!perteneceAlPais) {
+          redirectingRef.current = true;
+          const message = "Esta elección no corresponde al país de tu cuenta.";
+          mostrarAlerta("error", "Acceso denegado", message);
+          navigate("/ciudadano/resultados", { replace: true });
+          return;
+        }
         const res = await getResultadosEleccion(idEleccion);
         setResultados(res.data?.data || res.data);
-      } catch {
-        mostrarAlerta("error", "Error", "No se pudieron cargar los resultados");
+      } catch (error) {
+        if (error?.response?.status === 403) {
+          redirectingRef.current = true;
+          const message = error?.response?.data?.message || "No puedes acceder a resultados de otro país.";
+          mostrarAlerta("error", "Acceso denegado", message);
+          navigate("/ciudadano/resultados", { replace: true });
+        } else {
+          mostrarAlerta("error", "Error", "No se pudieron cargar los resultados");
+        }
       } finally {
         setLoading(false);
       }
     };
     loadResultados();
-  }, [idEleccion]);
+  }, [idEleccion, navigate]);
 
   if (loading) return <Loader fullScreen />;
 
@@ -104,9 +132,9 @@ const ResultadosPublicos = () => {
       </div>
 
       {resultados && (
-        <div className="bg-blue-100 dark:bg-blue-800 border border-blue-200 dark:border-blue-600 rounded-2xl overflow-hidden">
+        <div className="bg-white dark:bg-blue-900/20 border border-slate-200 dark:border-slate-700 rounded-2xl overflow-hidden">
           {/* ── Header ── */}
-          <div className="flex items-center justify-between px-6 py-4 border-b border-blue-200 dark:border-blue-600">
+          <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-600">
             <div>
               <h2 className="text-base font-semibold text-black dark:text-white">
                 {resultados.eleccion?.titulo}
@@ -140,7 +168,7 @@ const ResultadosPublicos = () => {
           {resultados.resultados?.length > 0 && (
             <div className="flex flex-col md:flex-row">
               {/* Columna izquierda: dona + leyenda */}
-              <div className="flex flex-col items-center justify-center gap-5 px-6 py-6 border-b md:border-b-0 md:border-r border-blue-200 dark:border-blue-700 md:min-w-[220px]">
+              <div className="flex flex-col items-center justify-center gap-5 px-6 py-6 border-b md:border-b-0 md:border-r border-slate-200 dark:border-slate-600 md:min-w-[220px]">
                 <DonutChart resultados={resultados.resultados} />
 
                 <div className="flex flex-col gap-2 w-full">
@@ -252,7 +280,7 @@ const ResultadosPublicos = () => {
                       {resultados.resultados[0]?.porcentaje}%
                     </p>
                   </div>
-                  <div className="bg-orange-200 dark:bg-orange-700 dark:orange-teal-500 border border-orange-300 dark:orange-teal-500 rounded-xl p-3 text-center">
+                  <div className="bg-orange-200 dark:bg-orange-700 border border-orange-300 dark:border-orange-500 rounded-xl p-3 text-center">
                     <p className="text-xs text-slate-600 dark:text-slate-200 mb-1">
                       Participación
                     </p>

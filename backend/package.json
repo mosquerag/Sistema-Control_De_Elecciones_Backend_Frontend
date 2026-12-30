@@ -8,9 +8,7 @@
     "start": "node index.js",
     "dev": "nodemon index.js",
     "test": "vitest run",
-    "test:watch": "vitest",
-    "seed": "node scripts/seedDemo.js",
-    "backup": "node scripts/backup.js"
+    "test:watch": "vitest"
   },
   "keywords": [
     "votaciones",

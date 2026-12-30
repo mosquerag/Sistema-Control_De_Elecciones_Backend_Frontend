@@ -19,10 +19,9 @@ const BackButton = ({
 
   return (
     <Button
-      variant="primary"
+      variant="ghost"
       onClick={handleClick}
-      className={`flex items-center gap-2 transition-colors !bg-blue-800 dark:!bg-blue-600 ${className}`}
-      // className={`flex items-center gap-2 text-gray-600 hover:text-gray-100 dark:text-gray-300 dark:hover:text-white transition-colors ${className}`}
+      className={`flex items-center gap-2 px-0 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white ${className}`}
     >
       <ArrowLeft className="w-5 h-5" />
       <span className="font-medium">{label}</span>

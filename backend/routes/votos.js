@@ -31,8 +31,6 @@ const router = express.Router();
  * @description Emitir voto
  * @access Privado (solo ciudadanos activos)
  */
-// router.post('/', verifyToken, verifyCiudadano, checkDuplicateVoto, createVoto);
-// router.post('/', voteLimiter, verifyToken, verifyCiudadano, checkDuplicateVoto, createVoto);
 router.post('/', verifyToken, verifyCiudadano, voteLimiter, checkDuplicateVoto, createVoto);
 
 

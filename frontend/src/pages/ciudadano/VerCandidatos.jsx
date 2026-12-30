@@ -8,6 +8,7 @@ import EmptyState from "@/components/common/EmptyState";
 import BackButton from "@/components/common/BackButton";
 import { manejarErrorApi } from "@/utils/alertas";
 import VotarModal from "./VotarModal";
+import { Vote } from "lucide-react";
 
 const VerCandidatos = () => {
   const { idEleccion } = useParams();
@@ -61,6 +62,9 @@ const VerCandidatos = () => {
         <h1 className="text-3xl font-bold text-gray-800 dark:text-white mb-1">
           {eleccion?.titulo}
         </h1>
+        <p className="text-sm font-medium text-blue-700 dark:text-blue-300 mb-1">
+          País: {eleccion?.pais || eleccion?.paisPrincipal || "-"}
+        </p>
         <p className="text-gray-500 dark:text-gray-400">
           {eleccion?.descripcion}
         </p>
@@ -78,7 +82,7 @@ const VerCandidatos = () => {
         </div>
       ) : (
         <EmptyState
-          emoji="🗳️"
+          icon={Vote}
           title="Sin candidatos disponibles"
           description="No hay candidatos registrados para esta elección"
         />

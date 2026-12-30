@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Bell, X, Check, XCircle, Clock, User } from "lucide-react";
 import {
   getNotificaciones,
@@ -25,14 +25,10 @@ export function NotificationPanel({
   const [loading, setLoading] = useState(false);
   const [processingId, setProcessingId] = useState(null);
 
-  useEffect(() => {
-    if (isOpen) loadNotificaciones();
-  }, [isOpen]);
-
   // ─────────────────────────────────────────────────────────
   // CARGA
   // ─────────────────────────────────────────────────────────
-  const loadNotificaciones = async () => {
+  const loadNotificaciones = useCallback(async () => {
     try {
       setLoading(true);
       const response = await getNotificaciones();
@@ -51,7 +47,11 @@ export function NotificationPanel({
     } finally {
       setLoading(false);
     }
-  };
+  }, [onNotificationCountChange]);
+
+  useEffect(() => {
+    if (isOpen) loadNotificaciones();
+  }, [isOpen, loadNotificaciones]);
 
   // ─────────────────────────────────────────────────────────
   // ACCIONES
@@ -135,7 +135,7 @@ export function NotificationPanel({
       {/* ── Panel ────────────────────────────────────────── */}
       <div className="fixed right-0 top-0 h-full w-full sm:w-96 bg-white dark:bg-slate-800 shadow-2xl z-50 flex flex-col transition-transform duration-300 ease-in-out">
         {/* ── Header ───────────────────────────────────── */}
-        <div className="bg-gradient-to-r from-blue-600 to-blue-900 dark:from-blue-700 dark:to-blue-900/5 px-4 py-4 text-white flex-shrink-0">
+        <div className="bg-gradient-to-r bg-blue-700 dark:bg-black px-4 py-4 text-white flex-shrink-0">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Bell className="w-6 h-6" />
@@ -225,6 +225,15 @@ export function NotificationPanel({
                               Partido:
                             </span>
                             <span>{notif.datos.partido}</span>
+                          </p>
+                        )}
+
+                        {(notif.pais || notif.datos?.pais) && (
+                          <p className="flex items-center gap-1">
+                            <span className="font-medium text-gray-700 dark:text-slate-300">
+                              País:
+                            </span>
+                            <span>{notif.pais || notif.datos?.pais}</span>
                           </p>
                         )}
                       </div>

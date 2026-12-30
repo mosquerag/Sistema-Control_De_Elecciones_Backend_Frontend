@@ -1,11 +1,168 @@
+import crypto from "node:crypto";
 import Usuario from "../models/Usuario.js";
 import Notificacion from "../models/Notificacion.js";
+import Eleccion from "../models/Eleccion.js";
+import Pais from "../models/Pais.js";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
+import { construirErrorOAuthRedirect } from "../utils/oauthState.js";
+import { normalizarCedula, validarCedula } from "../utils/cedula.js";
+import { getAdminCountry, isGlobalAdmin, electionMatchesCountry } from "../utils/countryScope.js";
 
 const isProduction = process.env.NODE_ENV === "production";
 
-// ── Helpers ──────────────────────────────────────────────────────────
+const generarPasswordTemporal = () =>
+  `${crypto.randomBytes(12).toString("base64url")}Aa1#`;
+
+const normalizarNombre = (valor) =>
+  String(valor || "").trim().replace(/\s+/g, " ");
+
+const normalizarEmail = (valor) =>
+  String(valor || "").trim().toLowerCase();
+
+const escaparRegex = (valor) =>
+  String(valor).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const buscarNombreDuplicado = (nombre) => {
+  const nombreNormalizado = normalizarNombre(nombre);
+  const nombreRegex = escaparRegex(nombreNormalizado).replace(/\s+/g, "\\s+");
+  return Usuario.findOne({
+    nombre: { $regex: `^${nombreRegex}$`, $options: "i" },
+  });
+};
+
+const ID_PAIS_VALIDO = /^[a-f\d]{24}$/i;
+
+const normalizarNombrePais = (valor) =>
+  String(valor || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toLowerCase();
+
+/**
+ * Usa el idPais recibido solo si es un ObjectId válido; si no viene,
+ * lo resuelve por nombre en la colección Pais (sin distinguir mayúsculas
+ * ni acentos). Si no existe, devuelve null sin bloquear el registro.
+ */
+const resolverIdPais = async (idPais, pais) => {
+  if (idPais && ID_PAIS_VALIDO.test(String(idPais))) return String(idPais);
+  const nombreNormalizado = normalizarNombrePais(pais);
+  if (!nombreNormalizado) return null;
+  const paises = await Pais.find({}, { nombre: 1 }).lean();
+  const coincidencia = paises.find(
+    (p) => normalizarNombrePais(p.nombre) === nombreNormalizado,
+  );
+  return coincidencia ? String(coincidencia._id) : null;
+};
+
+const validarFechaNacimiento = (valor) => {
+  if (!valor) return { ok: true, fecha: null, edad: null };
+
+  const texto = String(valor).trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(texto) && !(valor instanceof Date)) {
+    return {
+      ok: false,
+      code: "INVALID_BIRTHDATE",
+      message: "La fecha de nacimiento no tiene un formato válido.",
+    };
+  }
+
+  let fecha;
+  if (valor instanceof Date) {
+    fecha = valor;
+  } else {
+    const [anio, mes, dia] = texto.split("-").map(Number);
+    fecha = new Date(Date.UTC(anio, mes - 1, dia));
+    if (
+      fecha.getUTCFullYear() !== anio ||
+      fecha.getUTCMonth() !== mes - 1 ||
+      fecha.getUTCDate() !== dia
+    ) {
+      return {
+        ok: false,
+        code: "INVALID_BIRTHDATE",
+        message: "La fecha de nacimiento no tiene un formato válido.",
+      };
+    }
+  }
+
+  if (Number.isNaN(fecha.getTime()) || fecha.getTime() > Date.now()) {
+    return {
+      ok: false,
+      code: "INVALID_BIRTHDATE",
+      message: "La fecha de nacimiento no tiene un formato válido.",
+    };
+  }
+
+  const hoy = new Date();
+  let edad = hoy.getUTCFullYear() - fecha.getUTCFullYear();
+  const mes = hoy.getUTCMonth() - fecha.getUTCMonth();
+  if (
+    mes < 0 ||
+    (mes === 0 && hoy.getUTCDate() < fecha.getUTCDate())
+  ) {
+    edad--;
+  }
+
+  if (edad < 18) {
+    return {
+      ok: false,
+      code: "UNDERAGE",
+      message: "Debes ser mayor de 18 años para registrarte.",
+    };
+  }
+
+  return { ok: true, fecha, edad };
+};
+
+const enviarErrorDuplicado = (res, error) => {
+  if (error?.code !== 11000) return null;
+
+  const keyPattern = error.keyPattern || {};
+  const keyValue = error.keyValue || {};
+  let campo = Object.keys(keyPattern)[0] || Object.keys(keyValue)[0];
+
+  if (campo === "cedula") {
+    return res.status(409).json({
+      success: false,
+      code: "CEDULA_EXISTS",
+      message: "Esta cédula ya está registrada.",
+      field: "cedula",
+    });
+  }
+  if (campo === "nombre") {
+    return res.status(409).json({
+      success: false,
+      code: "NOMBRE_EXISTS",
+      message: "Ya existe un usuario registrado con ese nombre.",
+      field: "nombre",
+    });
+  }
+  if (campo === "email") {
+    return res.status(409).json({
+      success: false,
+      code: "EMAIL_EXISTS",
+      message: "Este correo electrónico ya está registrado.",
+      field: "email",
+    });
+  }
+  if (campo === "googleId") {
+    return res.status(409).json({
+      success: false,
+      code: "GOOGLE_ACCOUNT_EXISTS",
+      message: "Esta cuenta de Google ya está registrada.",
+      field: "email",
+    });
+  }
+  return null;
+};
+
+/**
+ * Genera un token de verificación para email (válido por 24 horas)
+ */
+// const generarTokenVerificacion = () =>
+//   crypto.randomBytes(32).toString("hex");
 
 /**
  * Genera access token JWT (15 minutos en producción, 24h en desarrollo)
@@ -62,6 +219,7 @@ const buildUserResponse = (usuario) => ({
   fotoPerfil: usuario.fotoPerfil,
   perfilPendiente: usuario.perfilPendiente || false,
   esGoogleAuth: usuario.esGoogleAuth || false,
+  pais: usuario.pais,
   idEleccion: usuario.idEleccion,
   partido: usuario.partido,
   fechaNacimiento: usuario.fechaNacimiento,
@@ -72,68 +230,150 @@ const buildUserResponse = (usuario) => ({
   nacionalidad: usuario.nacionalidad,
 });
 
+/**
+ * Registro público de administradores: la cuenta queda activa de inmediato,
+ * sin aprobación previa ni notificación de nuevo registro.
+ */
 export const registerAdmin = async (req, res) => {
   try {
-    const { nombre, email, password, cedula, fotoPerfil, fechaNacimiento } =
-      req.body;
+    const {
+      nombre,
+      cedula,
+      email,
+      password,
+      telefono,
+      municipio,
+      direccion,
+      fotoPerfil,
+      fechaNacimiento,
+      pais,
+      idPais,
+    } = req.body;
 
-    if (!nombre || !email || !password || !cedula) {
+    const nombreNormalizado = normalizarNombre(nombre);
+    const cedulaNormalizada = normalizarCedula(cedula);
+    const emailNormalizado = normalizarEmail(email);
+
+    if (!nombre || !cedula || !email || !password || !pais) {
       return res.status(400).json({
         success: false,
-        message: "Nombre, email, contraseña y cédula son obligatorios.",
+        message: "Nombre, cédula, email, contraseña y país son obligatorios.",
         error: "MISSING_FIELDS",
+        code: "MISSING_FIELDS",
       });
     }
-
-    const existeEmail = await Usuario.findOne({ email });
-    if (existeEmail) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailNormalizado)) {
       return res.status(400).json({
         success: false,
-        message: "El email ya está registrado.",
-        error: "EMAIL_EXISTS",
+        message: "Ingresa un email válido.",
+        error: "INVALID_EMAIL",
+        code: "INVALID_EMAIL",
+        field: "email",
+      });
+    }
+    if (password.length < 8) {
+      return res.status(400).json({
+        success: false,
+        message: "La contraseña debe tener al menos 8 caracteres.",
+        error: "WEAK_PASSWORD",
+        code: "WEAK_PASSWORD",
+        field: "password",
+      });
+    }
+    if (!validarCedula(cedulaNormalizada)) {
+      return res.status(400).json({
+        success: false,
+        message: "La cédula debe tener exactamente 11 dígitos.",
+        error: "INVALID_CEDULA",
+        code: "INVALID_CEDULA",
+        field: "cedula",
+      });
+    }
+    const fechaValidada = validarFechaNacimiento(fechaNacimiento);
+    if (!fechaValidada.ok) {
+      return res.status(400).json({
+        success: false,
+        message: fechaValidada.message,
+        error: fechaValidada.code,
+        code: fechaValidada.code,
+        field: "fechaNacimiento",
       });
     }
 
-    const existeCedula = await Usuario.findOne({ cedula });
+    const [existeCedula, existeNombre, existeEmail] = await Promise.all([
+      Usuario.findOne({ cedula: cedulaNormalizada }),
+      buscarNombreDuplicado(nombreNormalizado),
+      Usuario.findOne({ email: emailNormalizado }),
+    ]);
     if (existeCedula) {
       return res.status(400).json({
         success: false,
-        message: "La cédula ya está registrada.",
+        message: "Esta cédula ya está registrada.",
         error: "CEDULA_EXISTS",
+        code: "CEDULA_EXISTS",
+        field: "cedula",
+      });
+    }
+    if (existeNombre) {
+      return res.status(409).json({
+        success: false,
+        message: "Ya existe un usuario registrado con ese nombre.",
+        error: "NOMBRE_EXISTS",
+        code: "NOMBRE_EXISTS",
+        field: "nombre",
+      });
+    }
+    if (existeEmail) {
+      return res.status(400).json({
+        success: false,
+        message: "Este correo electrónico ya está registrado.",
+        error: "EMAIL_EXISTS",
+        code: "EMAIL_EXISTS",
+        field: "email",
       });
     }
 
+    const idPaisResuelto = await resolverIdPais(idPais, pais);
     const salt = await bcrypt.genSalt(12);
     const hashedPassword = await bcrypt.hash(password, salt);
 
     const nuevoAdmin = new Usuario({
-      nombre,
-      email,
-      cedula,
+      nombre: nombreNormalizado,
+      email: emailNormalizado,
+      cedula: cedulaNormalizada,
       password: hashedPassword,
       fotoPerfil: fotoPerfil || null,
-      fechaNacimiento: fechaNacimiento || null,
+      fechaNacimiento: fechaValidada.fecha,
+      edad: fechaValidada.edad,
+      telefono: telefono || null,
+      municipio: municipio || null,
+      direccion: direccion || null,
+      pais: String(pais).trim(),
+      idPais: idPaisResuelto,
       rol: "admin",
       estado: "activo",
       activo: true,
+      esAdminFijo: false,
+      fechaAprobacion: new Date(),
+      perfilPendiente: false,
     });
-
     await nuevoAdmin.save();
 
     return res.status(201).json({
       success: true,
-      message: "Administrador registrado exitosamente.",
+      message: `Cuenta de administrador "${nombreNormalizado}" creada y activa. Ya puedes iniciar sesión.`,
+      data: { usuario: buildUserResponse(nuevoAdmin) },
     });
   } catch (error) {
-    console.error("Error en registerAdmin:", error);
+    const duplicateResponse = enviarErrorDuplicado(res, error);
+    if (duplicateResponse) return duplicateResponse;
     return res.status(500).json({
       success: false,
       message: "Error al registrar administrador.",
-      error: isProduction ? "SERVER_ERROR" : error.message,
+      error: "SERVER_ERROR",
     });
   }
 };
-
 
 export const registerCiudadano = async (req, res) => {
   try {
@@ -150,13 +390,19 @@ export const registerCiudadano = async (req, res) => {
       direccion,
       nacionalidad,
       pais,
+      idPais,
     } = req.body;
 
-    if (!nombre || !cedula || !password) {
+    const nombreNormalizado = normalizarNombre(nombre);
+    const cedulaNormalizada = normalizarCedula(cedula);
+    const emailNormalizado = normalizarEmail(email);
+
+    if (!nombre || !cedula || !password || !pais) {
       return res.status(400).json({
         success: false,
-        message: "Nombre, cédula y contraseña son obligatorios.",
+        message: "Nombre, cédula, contraseña y país son obligatorios.",
         error: "MISSING_FIELDS",
+        code: "MISSING_FIELDS",
       });
     }
 
@@ -165,44 +411,84 @@ export const registerCiudadano = async (req, res) => {
         success: false,
         message: "La contraseña debe tener al menos 8 caracteres.",
         error: "WEAK_PASSWORD",
+        code: "WEAK_PASSWORD",
+        field: "password",
       });
     }
 
-    const existeCedula = await Usuario.findOne({ cedula });
+    if (!validarCedula(cedulaNormalizada)) {
+      return res.status(400).json({
+        success: false,
+        message: "La cédula debe tener exactamente 11 dígitos.",
+        error: "INVALID_CEDULA",
+        code: "INVALID_CEDULA",
+        field: "cedula",
+      });
+    }
+    const fechaValidada = validarFechaNacimiento(fechaNacimiento);
+    if (!fechaValidada.ok) {
+      return res.status(400).json({
+        success: false,
+        message: fechaValidada.message,
+        error: fechaValidada.code,
+        code: fechaValidada.code,
+        field: "fechaNacimiento",
+      });
+    }
+
+    const [existeCedula, existeNombre, existeEmail] = await Promise.all([
+      Usuario.findOne({ cedula: cedulaNormalizada }),
+      buscarNombreDuplicado(nombreNormalizado),
+      emailNormalizado
+        ? Usuario.findOne({ email: emailNormalizado })
+        : Promise.resolve(null),
+    ]);
     if (existeCedula) {
       return res.status(400).json({
         success: false,
-        message: "La cédula ya está registrada.",
+        message: "Esta cédula ya está registrada.",
         error: "CEDULA_EXISTS",
+        code: "CEDULA_EXISTS",
+        field: "cedula",
+      });
+    }
+    if (existeNombre) {
+      return res.status(409).json({
+        success: false,
+        message: "Ya existe un usuario registrado con ese nombre.",
+        error: "NOMBRE_EXISTS",
+        code: "NOMBRE_EXISTS",
+        field: "nombre",
+      });
+    }
+    if (existeEmail) {
+      return res.status(409).json({
+        success: false,
+        message: "Este correo electrónico ya está registrado.",
+        error: "EMAIL_EXISTS",
+        code: "EMAIL_EXISTS",
+        field: "email",
       });
     }
 
-    if (email) {
-      const existeEmail = await Usuario.findOne({ email });
-      if (existeEmail) {
-        return res.status(400).json({
-          success: false,
-          message: "El email ya está registrado.",
-          error: "EMAIL_EXISTS",
-        });
-      }
-    }
+    const idPaisResuelto = await resolverIdPais(idPais, pais);
 
     const ciudadanoData = {
-      nombre,
-      cedula,
+      nombre: nombreNormalizado,
+      cedula: cedulaNormalizada,
       rol: "ciudadano",
       estado: "pendiente_aprobacion",
-      fechaNacimiento: fechaNacimiento || null,
-      edad: edad || null,
+      fechaNacimiento: fechaValidada.fecha,
+      edad: fechaValidada.edad,
       nacionalidad: nacionalidad || null,
       telefono: telefono || null,
       municipio: municipio || null,
       direccion: direccion || null,
-      pais: pais || null,
+      pais: String(pais).trim(),
+      idPais: idPaisResuelto,
     };
 
-    if (email) ciudadanoData.email = email;
+    if (emailNormalizado) ciudadanoData.email = emailNormalizado;
     if (fotoPerfil) ciudadanoData.fotoPerfil = fotoPerfil;
 
 
@@ -217,8 +503,10 @@ export const registerCiudadano = async (req, res) => {
       tipo: "nuevo_registro",
       tipoUsuario: "ciudadano",
       idUsuario: nuevoCiudadano._id,
+      pais: nuevoCiudadano.pais || null,
+      idPais: nuevoCiudadano.idPais || null,
       mensaje: `Nuevo ciudadano registrado: ${nombre}`,
-      datos: { nombre, cedula, email, rol: "ciudadano" },
+      datos: { nombre, cedula, email, rol: "ciudadano", pais: nuevoCiudadano.pais || null, idPais: nuevoCiudadano.idPais || null },
       visible: true,
       procesada: false,
       prioridad: "media",
@@ -230,11 +518,12 @@ export const registerCiudadano = async (req, res) => {
         "Registro exitoso. Tu cuenta está pendiente de aprobación por un administrador.",
     });
   } catch (error) {
-    console.error("Error en registerCiudadano:", error);
+    const duplicateResponse = enviarErrorDuplicado(res, error);
+    if (duplicateResponse) return duplicateResponse;
     return res.status(500).json({
       success: false,
       message: "Error al registrar ciudadano.",
-      error: isProduction ? "SERVER_ERROR" : error.message,
+      error: "SERVER_ERROR",
     });
   }
 };
@@ -253,16 +542,11 @@ export const registerCandidato = async (req, res) => {
       fechaNacimiento,
       municipio,
       pais,
+      idPais,
     } = req.body;
-
-    // if (!nombre || !cedula || !partido || !propuestas || !idEleccion) {
-    //   return res.status(400).json({
-    //     success: false,
-    //     message:
-    //       "Nombre, cédula, partido, propuestas y elección son obligatorios.",
-    //     error: "MISSING_FIELDS",
-    //   });
-    // }
+    const nombreNormalizado = normalizarNombre(nombre);
+    const cedulaNormalizada = normalizarCedula(cedula);
+    const emailNormalizado = normalizarEmail(email);
 
     if (
       !nombre ||
@@ -270,13 +554,15 @@ export const registerCandidato = async (req, res) => {
       !partido ||
       !propuestas ||
       !idEleccion ||
-      !password
+      !password ||
+      !pais
     ) {
       return res.status(400).json({
         success: false,
         message:
           "Nombre, cédula, partido, propuestas, elección y contraseña son obligatorios.",
         error: "MISSING_FIELDS",
+        code: "MISSING_FIELDS",
       });
     }
 
@@ -285,38 +571,108 @@ export const registerCandidato = async (req, res) => {
         success: false,
         message: "La contraseña debe tener al menos 8 caracteres.",
         error: "WEAK_PASSWORD",
+        code: "WEAK_PASSWORD",
+        field: "password",
       });
     }
 
-    const existeCedula = await Usuario.findOne({ cedula });
+    const idPaisResuelto = await resolverIdPais(idPais, pais);
+
+    const eleccion = await Eleccion.findById(idEleccion);
+    if (!eleccion) {
+      return res.status(404).json({
+        success: false,
+        message: "La elección seleccionada no existe.",
+        error: "ELECTION_NOT_FOUND",
+      });
+    }
+    if (!electionMatchesCountry(eleccion, pais, idPaisResuelto)) {
+      return res.status(400).json({
+        success: false,
+        message: "La elección seleccionada no pertenece al país del candidato.",
+        error: "COUNTRY_MISMATCH",
+      });
+    }
+    if (!eleccion.permiteParticipar(pais)) {
+      return res.status(400).json({
+        success: false,
+        message: "El país del candidato no está habilitado para esta elección.",
+        error: "COUNTRY_NOT_ELIGIBLE",
+      });
+    }
+
+    if (!validarCedula(cedulaNormalizada)) {
+      return res.status(400).json({
+        success: false,
+        message: "La cédula debe tener exactamente 11 dígitos.",
+        error: "INVALID_CEDULA",
+        code: "INVALID_CEDULA",
+        field: "cedula",
+      });
+    }
+    const fechaValidada = validarFechaNacimiento(fechaNacimiento);
+    if (!fechaValidada.ok) {
+      return res.status(400).json({
+        success: false,
+        message: fechaValidada.message,
+        error: fechaValidada.code,
+        code: fechaValidada.code,
+        field: "fechaNacimiento",
+      });
+    }
+
+    const [existeCedula, existeNombre, existeEmail] = await Promise.all([
+      Usuario.findOne({ cedula: cedulaNormalizada }),
+      buscarNombreDuplicado(nombreNormalizado),
+      emailNormalizado
+        ? Usuario.findOne({ email: emailNormalizado })
+        : Promise.resolve(null),
+    ]);
     if (existeCedula) {
       return res.status(400).json({
         success: false,
-        message: "La cédula ya está registrada.",
+        message: "Esta cédula ya está registrada.",
         error: "CEDULA_EXISTS",
+        code: "CEDULA_EXISTS",
+        field: "cedula",
+      });
+    }
+    if (existeNombre) {
+      return res.status(409).json({
+        success: false,
+        message: "Ya existe un usuario registrado con ese nombre.",
+        error: "NOMBRE_EXISTS",
+        code: "NOMBRE_EXISTS",
+        field: "nombre",
+      });
+    }
+    if (existeEmail) {
+      return res.status(409).json({
+        success: false,
+        message: "Este correo electrónico ya está registrado.",
+        error: "EMAIL_EXISTS",
+        code: "EMAIL_EXISTS",
+        field: "email",
       });
     }
 
     const candidatoData = {
-      nombre,
-      cedula,
+      nombre: nombreNormalizado,
+      cedula: cedulaNormalizada,
       partido,
       propuestas,
       idEleccion,
       rol: "candidato",
       estado: "pendiente_aprobacion",
-      fechaNacimiento: fechaNacimiento || null,
+      fechaNacimiento: fechaValidada.fecha,
+      edad: fechaValidada.edad,
       municipio: municipio || null,
-      pais: pais || null,
+      pais: String(pais).trim(),
+      idPais: idPaisResuelto,
     };
 
-    if (email) candidatoData.email = email;
+    if (emailNormalizado) candidatoData.email = emailNormalizado;
     if (fotoPerfil) candidatoData.fotoPerfil = fotoPerfil;
-
-    // if (password) {
-    //   const salt = await bcrypt.genSalt(12);
-    //   candidatoData.password = await bcrypt.hash(password, salt);
-    // }
 
     const salt = await bcrypt.genSalt(12);
     candidatoData.password = await bcrypt.hash(password, salt);
@@ -328,8 +684,10 @@ export const registerCandidato = async (req, res) => {
       tipo: "nueva_postulacion",
       tipoUsuario: "candidato",
       idUsuario: nuevoCandidato._id,
+      pais: nuevoCandidato.pais || null,
+      idPais: nuevoCandidato.idPais || null,
       mensaje: `Nueva postulación de candidato: ${nombre}`,
-      datos: { nombre, cedula, partido, idEleccion, email },
+      datos: { nombre, cedula, partido, idEleccion, email, pais: nuevoCandidato.pais || null, idPais: nuevoCandidato.idPais || null },
       visible: true,
       procesada: false,
       prioridad: "alta",
@@ -340,11 +698,12 @@ export const registerCandidato = async (req, res) => {
       message: "Postulación registrada exitosamente. Pendiente de aprobación.",
     });
   } catch (error) {
-    console.error("Error en registerCandidato:", error);
+    const duplicateResponse = enviarErrorDuplicado(res, error);
+    if (duplicateResponse) return duplicateResponse;
     return res.status(500).json({
       success: false,
       message: "Error al registrar candidato.",
-      error: isProduction ? "SERVER_ERROR" : error.message,
+      error: "SERVER_ERROR",
     });
   }
 };
@@ -352,233 +711,284 @@ export const registerCandidato = async (req, res) => {
 
 export const registerAdminByAdmin = async (req, res) => {
   try {
-    const { nombre, email, cedula, fotoPerfil, fechaNacimiento } = req.body;
+    const { nombre, email, cedula, password, fotoPerfil, fechaNacimiento, pais, idPais } = req.body;
+    const paisAsignado = isGlobalAdmin(req.user) ? String(pais || "").trim() : (getAdminCountry(req.user) || "");
+    const nombreNormalizado = normalizarNombre(nombre);
+    const cedulaNormalizada = normalizarCedula(cedula);
+    const emailNormalizado = normalizarEmail(email);
 
-    if (!nombre || !cedula || !email) {
+    if (!nombre || !cedula || !email || !password || !paisAsignado) {
       return res.status(400).json({
         success: false,
-        message: "Nombre, cédula y email son obligatorios.",
+        message: "Nombre, cédula, email, contraseña y país son obligatorios.",
         error: "MISSING_FIELDS",
+        code: "MISSING_FIELDS",
+      });
+    }
+    if (password.length < 8) {
+      return res.status(400).json({
+        success: false,
+        message: "La contraseña debe tener al menos 8 caracteres.",
+        error: "WEAK_PASSWORD",
+        code: "WEAK_PASSWORD",
+        field: "password",
+      });
+    }
+    if (!validarCedula(cedulaNormalizada)) {
+      return res.status(400).json({
+        success: false,
+        message: "La cédula debe tener exactamente 11 dígitos.",
+        error: "INVALID_CEDULA",
+        code: "INVALID_CEDULA",
+        field: "cedula",
+      });
+    }
+    const fechaValidada = validarFechaNacimiento(fechaNacimiento);
+    if (!fechaValidada.ok) {
+      return res.status(400).json({
+        success: false,
+        message: fechaValidada.message,
+        error: fechaValidada.code,
+        code: fechaValidada.code,
+        field: "fechaNacimiento",
       });
     }
 
-    const [existeCedula, existeEmail] = await Promise.all([
-      Usuario.findOne({ cedula }),
-      Usuario.findOne({ email }),
+    const [existeCedula, existeNombre, existeEmail] = await Promise.all([
+      Usuario.findOne({ cedula: cedulaNormalizada }),
+      buscarNombreDuplicado(nombreNormalizado),
+      Usuario.findOne({ email: emailNormalizado }),
     ]);
 
     if (existeCedula) {
       return res.status(400).json({
         success: false,
-        message: "La cédula ya está registrada.",
+        message: "Esta cédula ya está registrada.",
         error: "CEDULA_EXISTS",
+        code: "CEDULA_EXISTS",
+        field: "cedula",
+      });
+    }
+    if (existeNombre) {
+      return res.status(409).json({
+        success: false,
+        message: "Ya existe un usuario registrado con ese nombre.",
+        error: "NOMBRE_EXISTS",
+        code: "NOMBRE_EXISTS",
+        field: "nombre",
       });
     }
     if (existeEmail) {
       return res.status(400).json({
         success: false,
-        message: "El email ya está registrado.",
+        message: "Este correo electrónico ya está registrado.",
         error: "EMAIL_EXISTS",
+        code: "EMAIL_EXISTS",
+        field: "email",
       });
     }
 
-    // Contraseña temporal = cédula
+    const idPaisResuelto = await resolverIdPais(idPais, paisAsignado);
     const salt = await bcrypt.genSalt(12);
-    const hashedPassword = await bcrypt.hash(cedula, salt);
+    const hashedPassword = await bcrypt.hash(password, salt);
 
     const nuevoAdmin = new Usuario({
-      nombre,
-      email,
-      cedula,
+      nombre: nombreNormalizado,
+      email: emailNormalizado,
+      cedula: cedulaNormalizada,
       password: hashedPassword,
       fotoPerfil: fotoPerfil || null,
-      fechaNacimiento: fechaNacimiento || null,
+      fechaNacimiento: fechaValidada.fecha,
+      edad: fechaValidada.edad,
+      pais: paisAsignado,
+      idPais: idPaisResuelto,
       rol: "admin",
       estado: "activo",
       activo: true,
-      perfilPendiente: true, // Debe cambiar contraseña al primer login
+      perfilPendiente: false,
     });
 
     await nuevoAdmin.save();
 
     return res.status(201).json({
       success: true,
-      message: `Admin "${nombre}" creado. Contraseña temporal: su cédula.`,
+      message: `Administrador "${nombre}" creado correctamente.`,
+      data: { usuario: buildUserResponse(nuevoAdmin) },
     });
   } catch (error) {
-    console.error("Error en registerAdminByAdmin:", error);
+    const duplicateResponse = enviarErrorDuplicado(res, error);
+    if (duplicateResponse) return duplicateResponse;
     return res.status(500).json({
       success: false,
       message: "Error al crear administrador.",
-      error: isProduction ? "SERVER_ERROR" : error.message,
+      error: "SERVER_ERROR",
     });
   }
 };
-
 
 export const registerCiudadanoByAdmin = async (req, res) => {
   try {
-    const { nombre, cedula, fechaNacimiento } = req.body;
+    const { nombre, cedula, fechaNacimiento, password, pais, idPais, email, fotoPerfil } = req.body;
+    const paisAsignado = isGlobalAdmin(req.user) ? String(pais || "").trim() : (getAdminCountry(req.user) || "");
+    const nombreNormalizado = normalizarNombre(nombre);
+    const cedulaNormalizada = normalizarCedula(cedula);
+    const emailNormalizado = normalizarEmail(email);
 
-    if (!nombre || !cedula) {
+    if (!nombre || !cedula || !password || !paisAsignado) {
       return res.status(400).json({
         success: false,
-        message: "Nombre y cédula son obligatorios.",
+        message: "Nombre, cédula, contraseña y país son obligatorios.",
         error: "MISSING_FIELDS",
+        code: "MISSING_FIELDS",
       });
     }
-
-    const existeCedula = await Usuario.findOne({ cedula });
-    if (existeCedula) {
-      return res.status(400).json({
-        success: false,
-        message: "La cédula ya está registrada.",
-        error: "CEDULA_EXISTS",
-      });
+    if (password.length < 8) {
+      return res.status(400).json({ success: false, message: "La contraseña debe tener al menos 8 caracteres.", error: "WEAK_PASSWORD", code: "WEAK_PASSWORD", field: "password" });
     }
+    if (!validarCedula(cedulaNormalizada)) {
+      return res.status(400).json({ success: false, message: "La cédula debe tener exactamente 11 dígitos.", error: "INVALID_CEDULA", code: "INVALID_CEDULA", field: "cedula" });
+    }
+    const fechaValidada = validarFechaNacimiento(fechaNacimiento);
+    if (!fechaValidada.ok) {
+      return res.status(400).json({ success: false, message: fechaValidada.message, error: fechaValidada.code, code: fechaValidada.code, field: "fechaNacimiento" });
+    }
+    const [existeCedula, existeNombre, existeEmail] = await Promise.all([
+      Usuario.findOne({ cedula: cedulaNormalizada }),
+      buscarNombreDuplicado(nombreNormalizado),
+      emailNormalizado ? Usuario.findOne({ email: emailNormalizado }) : Promise.resolve(null),
+    ]);
+    if (existeCedula) return res.status(400).json({ success: false, message: "Esta cédula ya está registrada.", error: "CEDULA_EXISTS", code: "CEDULA_EXISTS", field: "cedula" });
+    if (existeNombre) return res.status(409).json({ success: false, message: "Ya existe un usuario registrado con ese nombre.", error: "NOMBRE_EXISTS", code: "NOMBRE_EXISTS", field: "nombre" });
+    if (existeEmail) return res.status(409).json({ success: false, message: "Este correo electrónico ya está registrado.", error: "EMAIL_EXISTS", code: "EMAIL_EXISTS", field: "email" });
 
+    const idPaisResuelto = await resolverIdPais(idPais, paisAsignado);
     const salt = await bcrypt.genSalt(12);
-    const hashedPassword = await bcrypt.hash(cedula, salt);
+    const hashedPassword = await bcrypt.hash(password, salt);
 
     const nuevoCiudadano = new Usuario({
-      nombre,
-      cedula,
-      password: hashedPassword, // ← agregar
-      fechaNacimiento: fechaNacimiento || null,
+      nombre: nombreNormalizado,
+      cedula: cedulaNormalizada,
+      email: emailNormalizado || undefined,
+      password: hashedPassword,
+      fotoPerfil: fotoPerfil || null,
+      fechaNacimiento: fechaValidada.fecha,
+      edad: fechaValidada.edad,
+      pais: paisAsignado,
+      idPais: idPaisResuelto,
       rol: "ciudadano",
       estado: "activo",
       activo: true,
-      perfilPendiente: true,
+      perfilPendiente: false,
     });
-
-
     await nuevoCiudadano.save();
-
-    return res.status(201).json({
-      success: true,
-      message: `Ciudadano "${nombre}" creado exitosamente.`,
-    });
+    return res.status(201).json({ success: true, message: `Ciudadano "${nombre}" creado correctamente.`, data: { usuario: buildUserResponse(nuevoCiudadano) } });
   } catch (error) {
-    console.error("Error en registerCiudadanoByAdmin:", error);
-    return res.status(500).json({
-      success: false,
-      message: "Error al crear ciudadano.",
-      error: isProduction ? "SERVER_ERROR" : error.message,
-    });
+    const duplicateResponse = enviarErrorDuplicado(res, error);
+    if (duplicateResponse) return duplicateResponse;
+    return res.status(500).json({ success: false, message: "Error al crear ciudadano.", error: "SERVER_ERROR" });
   }
 };
-
 
 export const registerCandidatoByAdmin = async (req, res) => {
   try {
-    const { nombre, cedula, partido, idEleccion, fotoPerfil, propuestas } =
-      req.body;
+    const { nombre, cedula, partido, idEleccion, fotoPerfil, propuestas, password, pais, idPais, email, fechaNacimiento } = req.body;
+    const paisAsignado = isGlobalAdmin(req.user) ? String(pais || "").trim() : (getAdminCountry(req.user) || "");
+    const nombreNormalizado = normalizarNombre(nombre);
+    const cedulaNormalizada = normalizarCedula(cedula);
+    const emailNormalizado = normalizarEmail(email);
 
-    console.log("🔵 [ADMIN→CANDIDATO] Registro por admin...");
-
-    if (
-      !nombre ||
-      !cedula ||
-      !partido ||
-      !idEleccion ||
-      !fotoPerfil ||
-      !propuestas
-    ) {
+    if (!nombre || !cedula || !partido || !propuestas || !idEleccion || !password || !paisAsignado) {
       return res.status(400).json({
         success: false,
-        message:
-          "Nombre, cédula, partido, elección, foto y propuestas son obligatorios",
+        message: "Nombre, cédula, partido, propuestas, elección, contraseña y país son obligatorios.",
         error: "MISSING_FIELDS",
+        code: "MISSING_FIELDS",
       });
     }
+    if (password.length < 8) {
+      return res.status(400).json({ success: false, message: "La contraseña debe tener al menos 8 caracteres.", error: "WEAK_PASSWORD", code: "WEAK_PASSWORD", field: "password" });
+    }
+    if (!validarCedula(cedulaNormalizada)) {
+      return res.status(400).json({ success: false, message: "La cédula debe tener exactamente 11 dígitos.", error: "INVALID_CEDULA", code: "INVALID_CEDULA", field: "cedula" });
+    }
+    const fechaValidada = validarFechaNacimiento(fechaNacimiento);
+    if (!fechaValidada.ok) {
+      return res.status(400).json({ success: false, message: fechaValidada.message, error: fechaValidada.code, code: fechaValidada.code, field: "fechaNacimiento" });
+    }
+    const [existeCedula, existeNombre, existeEmail] = await Promise.all([
+      Usuario.findOne({ cedula: cedulaNormalizada }),
+      buscarNombreDuplicado(nombreNormalizado),
+      emailNormalizado ? Usuario.findOne({ email: emailNormalizado }) : Promise.resolve(null),
+    ]);
+    if (existeCedula) return res.status(400).json({ success: false, message: "Esta cédula ya está registrada.", error: "CEDULA_EXISTS", code: "CEDULA_EXISTS", field: "cedula" });
+    if (existeNombre) return res.status(409).json({ success: false, message: "Ya existe un usuario registrado con ese nombre.", error: "NOMBRE_EXISTS", code: "NOMBRE_EXISTS", field: "nombre" });
+    if (existeEmail) return res.status(409).json({ success: false, message: "Este correo electrónico ya está registrado.", error: "EMAIL_EXISTS", code: "EMAIL_EXISTS", field: "email" });
 
-    if (!/^\d{11}$/.test(cedula)) {
-      return res.status(400).json({
-        success: false,
-        message: "La cédula debe tener exactamente 11 dígitos",
-        error: "INVALID_CEDULA",
-        campo: "cedula",
-      });
+    const eleccion = await Eleccion.findById(idEleccion);
+    if (!eleccion) {
+      return res.status(404).json({ success: false, message: "La elección seleccionada no existe.", error: "ELECTION_NOT_FOUND" });
+    }
+    const idPaisResuelto = await resolverIdPais(idPais, paisAsignado);
+    if (!electionMatchesCountry(eleccion, paisAsignado, idPaisResuelto)) {
+      return res.status(400).json({ success: false, message: "La elección seleccionada no pertenece al país del candidato.", error: "COUNTRY_MISMATCH" });
+    }
+    if (!eleccion.permiteParticipar(paisAsignado)) {
+      return res.status(400).json({ success: false, message: "El país del candidato no está habilitado para esta elección.", error: "COUNTRY_NOT_ELIGIBLE" });
     }
 
-    const existeCedula = await Usuario.findOne({ cedula: cedula.trim() });
-    if (existeCedula) {
-      return res.status(400).json({
-        success: false,
-        message: "La cédula ya está registrada",
-        error: "CEDULA_EXISTS",
-        campo: "cedula",
-      });
-    }
-
-    // Contraseña temporal = cédula
     const salt = await bcrypt.genSalt(12);
-    const hashedPassword = await bcrypt.hash(cedula.trim(), salt);
+    const hashedPassword = await bcrypt.hash(password, salt);
 
     const nuevoCandidato = new Usuario({
-      nombre: nombre.trim(),
-      cedula: cedula.trim(),
-      password: hashedPassword,
-      rol: "candidato",
+      nombre: nombreNormalizado,
+      cedula: cedulaNormalizada,
+      email: emailNormalizado || undefined,
       partido,
-      idEleccion,
-      fotoPerfil,
       propuestas,
-      email: undefined,
-      telefono: undefined,
-      fechaNacimiento: undefined,
+      idEleccion,
+      password: hashedPassword,
+      fotoPerfil: fotoPerfil || null,
+      fechaNacimiento: fechaValidada.fecha,
+      edad: fechaValidada.edad,
+      pais: paisAsignado,
+      idPais: idPaisResuelto,
+      rol: "candidato",
       estado: "activo",
       activo: true,
-      totalVotos: 0,
-      perfilPendiente: true,
+      perfilPendiente: false,
     });
-
     await nuevoCandidato.save();
 
-    return res.status(201).json({
-      success: true,
-      message: `Candidato "${nombre}" registrado exitosamente. Contraseña temporal: su cédula.`,
-    });
+    return res.status(201).json({ success: true, message: `Candidato "${nombre}" creado correctamente.`, data: { usuario: buildUserResponse(nuevoCandidato) } });
   } catch (error) {
-    console.error("Error en registerCandidatoByAdmin:", error);
-    if (error.code === 11000) {
-      const campo = Object.keys(error.keyPattern)[0];
-      return res.status(400).json({
-        success: false,
-        message: `Ya existe un usuario con ese ${campo}`,
-        error: "DUPLICATE_KEY",
-        campo,
-      });
-    }
-    return res.status(500).json({
-      success: false,
-      message: "Error al registrar candidato",
-      error: isProduction ? "SERVER_ERROR" : error.message,
-    });
+    const duplicateResponse = enviarErrorDuplicado(res, error);
+    if (duplicateResponse) return duplicateResponse;
+    return res.status(500).json({ success: false, message: "Error al crear candidato.", error: "SERVER_ERROR" });
   }
 };
-
-// ═══════════════════════════════════════════════════════════════════════
-// LOGIN — ADMIN
 
 export const loginAdmin = async (req, res) => {
   try {
     const { email, password } = req.body;
+    const emailNormalizado = normalizarEmail(email);
 
     if (!email || !password) {
       return res.status(400).json({
         success: false,
         message: "Email y contraseña son obligatorios.",
         error: "MISSING_FIELDS",
+        code: "MISSING_FIELDS",
+        field: !email ? "email" : "password",
       });
     }
 
-    const admin = await Usuario.findOne({ email, rol: "admin" });
+    const admin = await Usuario.findOne({ email: emailNormalizado, rol: "admin" });
     if (!admin) {
       return res.status(401).json({
         success: false,
         message: "Credenciales incorrectas.",
         error: "INVALID_CREDENTIALS",
+        code: "INVALID_CREDENTIALS",
       });
     }
 
@@ -588,6 +998,25 @@ export const loginAdmin = async (req, res) => {
         success: false,
         message: "Credenciales incorrectas.",
         error: "INVALID_CREDENTIALS",
+        code: "INVALID_CREDENTIALS",
+      });
+    }
+
+    if (admin.estado === "pendiente_aprobacion" || admin.estado === "pendiente") {
+      return res.status(403).json({
+        success: false,
+        message: "Tu cuenta está pendiente de aprobación.",
+        error: "PENDING_APPROVAL",
+        code: "PENDING_APPROVAL",
+      });
+    }
+
+    if (admin.estado === "rechazado") {
+      return res.status(403).json({
+        success: false,
+        message: "Tu cuenta fue rechazada.",
+        error: "ACCOUNT_REJECTED",
+        code: "ACCOUNT_REJECTED",
       });
     }
 
@@ -597,6 +1026,7 @@ export const loginAdmin = async (req, res) => {
         message:
           "Cuenta bloqueada o inactiva. Contacta al administrador principal.",
         error: "ACCOUNT_BLOCKED",
+        code: "ACCOUNT_BLOCKED",
       });
     }
 
@@ -619,11 +1049,11 @@ export const loginAdmin = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error("Error en loginAdmin:", error);
     return res.status(500).json({
       success: false,
       message: "Error al iniciar sesión.",
-      error: isProduction ? "SERVER_ERROR" : error.message,
+      error: "SERVER_ERROR",
+      code: "SERVER_ERROR",
     });
   }
 };
@@ -634,21 +1064,25 @@ export const loginAdmin = async (req, res) => {
 export const loginCiudadano = async (req, res) => {
   try {
     const { cedula, password } = req.body;
+    const cedulaNormalizada = normalizarCedula(cedula);
 
     if (!cedula || !password) {
       return res.status(400).json({
         success: false,
         message: "Cédula y contraseña son obligatorias.",
         error: "MISSING_FIELDS",
+        code: "MISSING_FIELDS",
+        field: !cedula ? "cedula" : "password",
       });
     }
 
-    const ciudadano = await Usuario.findOne({ cedula, rol: "ciudadano" });
+    const ciudadano = await Usuario.findOne({ cedula: cedulaNormalizada, rol: "ciudadano" });
     if (!ciudadano || !ciudadano.password) {
       return res.status(401).json({
         success: false,
         message: "Credenciales incorrectas.",
         error: "INVALID_CREDENTIALS",
+        code: "INVALID_CREDENTIALS",
       });
     }
 
@@ -658,6 +1092,24 @@ export const loginCiudadano = async (req, res) => {
         success: false,
         message: "Credenciales incorrectas.",
         error: "INVALID_CREDENTIALS",
+        code: "INVALID_CREDENTIALS",
+      });
+    }
+
+    if (ciudadano.estado === "pendiente_aprobacion" || ciudadano.estado === "pendiente") {
+      return res.status(403).json({
+        success: false,
+        message: "Tu cuenta está pendiente de aprobación.",
+        error: "PENDING_APPROVAL",
+        code: "PENDING_APPROVAL",
+      });
+    }
+    if (ciudadano.estado === "rechazado") {
+      return res.status(403).json({
+        success: false,
+        message: "Tu cuenta fue rechazada.",
+        error: "ACCOUNT_REJECTED",
+        code: "ACCOUNT_REJECTED",
       });
     }
 
@@ -666,6 +1118,7 @@ export const loginCiudadano = async (req, res) => {
         success: false,
         message: "Cuenta bloqueada o inactiva. Contacta al administrador.",
         error: "ACCOUNT_BLOCKED",
+        code: "ACCOUNT_BLOCKED",
       });
     }
 
@@ -692,11 +1145,11 @@ export const loginCiudadano = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error("Error en loginCiudadano:", error);
     return res.status(500).json({
       success: false,
       message: "Error al iniciar sesión.",
-      error: isProduction ? "SERVER_ERROR" : error.message,
+      error: "SERVER_ERROR",
+      code: "SERVER_ERROR",
     });
   }
 };
@@ -708,21 +1161,25 @@ export const loginCiudadano = async (req, res) => {
 export const loginCandidato = async (req, res) => {
   try {
     const { cedula, password } = req.body;
+    const cedulaNormalizada = normalizarCedula(cedula);
 
     if (!cedula || !password) {
       return res.status(400).json({
         success: false,
         message: "Cédula y contraseña son obligatorias.",
         error: "MISSING_FIELDS",
+        code: "MISSING_FIELDS",
+        field: !cedula ? "cedula" : "password",
       });
     }
 
-    const candidato = await Usuario.findOne({ cedula, rol: "candidato" });
+    const candidato = await Usuario.findOne({ cedula: cedulaNormalizada, rol: "candidato" });
     if (!candidato || !candidato.password) {
       return res.status(401).json({
         success: false,
         message: "Credenciales incorrectas.",
         error: "INVALID_CREDENTIALS",
+        code: "INVALID_CREDENTIALS",
       });
     }
 
@@ -732,6 +1189,24 @@ export const loginCandidato = async (req, res) => {
         success: false,
         message: "Credenciales incorrectas.",
         error: "INVALID_CREDENTIALS",
+        code: "INVALID_CREDENTIALS",
+      });
+    }
+
+    if (candidato.estado === "pendiente_aprobacion" || candidato.estado === "pendiente") {
+      return res.status(403).json({
+        success: false,
+        message: "Tu cuenta está pendiente de aprobación.",
+        error: "PENDING_APPROVAL",
+        code: "PENDING_APPROVAL",
+      });
+    }
+    if (candidato.estado === "rechazado") {
+      return res.status(403).json({
+        success: false,
+        message: "Tu cuenta fue rechazada.",
+        error: "ACCOUNT_REJECTED",
+        code: "ACCOUNT_REJECTED",
       });
     }
 
@@ -740,6 +1215,7 @@ export const loginCandidato = async (req, res) => {
         success: false,
         message: "Cuenta bloqueada o inactiva. Contacta al administrador.",
         error: "ACCOUNT_BLOCKED",
+        code: "ACCOUNT_BLOCKED",
       });
     }
 
@@ -766,23 +1242,46 @@ export const loginCandidato = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error("Error en loginCandidato:", error);
     return res.status(500).json({
       success: false,
       message: "Error al iniciar sesión.",
-      error: isProduction ? "SERVER_ERROR" : error.message,
+      error: "SERVER_ERROR",
+      code: "SERVER_ERROR",
     });
   }
 };
-/********************************* */
+// 
+// GOOGLE OAUTH — CALLBACK Y COMPLETACIÓN DE PERFIL
+// 
 
-
-export const googleCallback = async (req, res) => {
+/**
+ * Emite las cookies de sesión solo si la cuenta está aprobada y activa.
+ * Las cuentas nuevas de Google quedan pendientes y no reciben tokens.
+ */
+export const googleCallback = (req, res) => {
   try {
     const usuario = req.user;
     if (!usuario) {
-      return res.redirect(
-        `${process.env.FRONTEND_URL}/iniciosesion?error=oauth_failed`,
+      return construirErrorOAuthRedirect(
+        res,
+        "oauth_failed",
+        "No se pudo obtener la cuenta de Google.",
+      );
+    }
+
+    if (usuario.eliminado || !usuario.activo || usuario.estado === "bloqueado") {
+      return construirErrorOAuthRedirect(
+        res,
+        "account_blocked",
+        "Tu cuenta está bloqueada o inactiva. Contacta al administrador.",
+      );
+    }
+
+    if (usuario.estado !== "activo") {
+      return construirErrorOAuthRedirect(
+        res,
+        "account_pending",
+        "Tu cuenta está pendiente de aprobación por un administrador.",
       );
     }
 
@@ -791,35 +1290,164 @@ export const googleCallback = async (req, res) => {
       rol: usuario.rol,
       email: usuario.email,
     };
-    const accessToken = generarAccessToken(tokenPayload);
-    const refreshToken = generarRefreshToken(tokenPayload);
+    setCookieToken(res, generarAccessToken(tokenPayload));
+    setRefreshCookie(res, generarRefreshToken(tokenPayload));
 
-    setCookieToken(res, accessToken);
-    setRefreshCookie(res, refreshToken);
-
-    // La cookie httpOnly ya autentica — el frontend solo confirma con verify-token
-    return res.redirect(`${process.env.FRONTEND_URL}/auth/google/callback`);
+    // La cookie httpOnly ya autentica: el frontend confirma con /auth/verify-token
+    const frontendUrl = (process.env.FRONTEND_URL || "http://localhost:5173").replace(
+      /\/$/,
+      "",
+    );
+    return res.redirect(`${frontendUrl}/auth/google/callback`);
   } catch (error) {
-    console.error("Error en Google OAuth googleCallback:", error);
-    return res.redirect(
-      `${process.env.FRONTEND_URL}/iniciosesion?error=server_error`,
+    console.error("Error en Google OAuth googleCallback:", error.message);
+    return construirErrorOAuthRedirect(
+      res,
+      "server_error",
+      "Ocurrió un error al procesar el inicio de sesión con Google.",
     );
   }
 };
 
+const CAMPOS_PERFIL_GOOGLE = [
+  "nombre",
+  "cedula",
+  "telefono",
+  "pais",
+  "fechaNacimiento",
+  "municipio",
+  "direccion",
+  "nacionalidad",
+  "fotoPerfil",
+];
+
+/**
+ * Completa los datos que Google no entrega para una cuenta OAuth.
+ * Nunca permite modificar rol, estado, email ni banderas de administrador.
+ */
 export const googleRegister = async (req, res) => {
-  return res.status(200).json({
-    success: true,
-    message: "Google OAuth procesado correctamente.",
-  });
+  try {
+    const usuario = await Usuario.findById(req.user._id);
+    if (!usuario || !usuario.esGoogleAuth) {
+      return res.status(403).json({
+        success: false,
+        message: "Esta acción solo aplica a cuentas registradas con Google.",
+        error: "GOOGLE_ACCOUNT_REQUIRED",
+      });
+    }
+
+    if (usuario.estado !== "pendiente_aprobacion" && usuario.estado !== "activo") {
+      return res.status(403).json({
+        success: false,
+        message: "Tu cuenta no permite completar el perfil en este momento.",
+        error: "ACCOUNT_NOT_ELIGIBLE",
+      });
+    }
+
+    const cambios = {};
+    for (const campo of CAMPOS_PERFIL_GOOGLE) {
+      if (req.body[campo] !== undefined && req.body[campo] !== "") {
+        cambios[campo] = req.body[campo];
+      }
+    }
+
+    if (!cambios.cedula) {
+      return res.status(400).json({
+        success: false,
+        message: "La cédula es obligatoria para completar el perfil.",
+        error: "MISSING_FIELDS",
+      });
+    }
+
+    if (!/^\d{11}$/.test(String(cambios.cedula).trim())) {
+      return res.status(400).json({
+        success: false,
+        message: "La cédula debe tener exactamente 11 dígitos.",
+        error: "INVALID_CEDULA",
+      });
+    }
+    cambios.cedula = String(cambios.cedula).trim();
+
+    if (
+      cambios.telefono &&
+      !/^\+[1-9]\d{7,14}$/.test(String(cambios.telefono).trim())
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "El teléfono debe tener formato internacional válido.",
+        error: "INVALID_PHONE",
+      });
+    }
+
+    const existeCedula = await Usuario.findOne({
+      cedula: cambios.cedula,
+      _id: { $ne: usuario._id },
+    });
+    if (existeCedula) {
+      return res.status(409).json({
+        success: false,
+        message: "La cédula ya está registrada.",
+        error: "CEDULA_EXISTS",
+      });
+    }
+
+    cambios.perfilPendiente = false;
+    Object.assign(usuario, cambios);
+    await usuario.save();
+
+    if (usuario.estado === "pendiente_aprobacion") {
+      const notificacionPendiente = await Notificacion.findOne({
+        idUsuario: usuario._id,
+        tipo: "nuevo_registro",
+        procesada: false,
+      });
+      if (!notificacionPendiente) {
+        await Notificacion.create({
+          tipo: "nuevo_registro",
+          tipoUsuario: usuario.rol,
+          idUsuario: usuario._id,
+          pais: usuario.pais || null,
+          idPais: usuario.idPais || null,
+          mensaje: `Registro con Google pendiente de aprobación: ${usuario.nombre}`,
+          datos: {
+            nombre: usuario.nombre,
+            email: usuario.email,
+            cedula: usuario.cedula,
+            rol: usuario.rol,
+            pais: usuario.pais || null,
+            idPais: usuario.idPais || null,
+            esGoogleAuth: true,
+          },
+          visible: true,
+          procesada: false,
+          prioridad: "media",
+        });
+      }
+    }
+
+    return res.status(200).json({
+      success: true,
+      message:
+        usuario.estado === "activo"
+          ? "Perfil completado correctamente."
+          : "Perfil completado. Tu cuenta queda pendiente de aprobación por un administrador.",
+      data: { usuario: buildUserResponse(usuario) },
+    });
+  } catch (error) {
+    console.error("Error en googleRegister:", error.message);
+    return res.status(500).json({
+      success: false,
+      message: "Error al completar el perfil de Google.",
+      error: "SERVER_ERROR",
+    });
+  }
 };
 
-
-
+// �"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"�
 // GESTIÓN DE SESIÓN
+// �"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"�
 
 export const logout = (req, res) => {
-
   res.clearCookie("access_token", {
     httpOnly: true,
     secure: isProduction,
@@ -833,6 +1461,22 @@ export const logout = (req, res) => {
     sameSite: isProduction ? "none" : "lax",
     path: "/api/auth",
   });
+
+  res.clearCookie("reset_token", {
+    httpOnly: true,
+    secure: isProduction,
+    sameSite: isProduction ? "none" : "lax",
+    path: "/api/auth",
+  });
+
+  if (req.session) {
+    return req.session.destroy(() =>
+      res.status(200).json({
+        success: true,
+        message: "Sesión cerrada correctamente.",
+      }),
+    );
+  }
 
   return res.status(200).json({
     success: true,
@@ -860,7 +1504,7 @@ export const verifyToken = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Error al verificar token.",
-      error: isProduction ? "SERVER_ERROR" : error.message,
+      error: "SERVER_ERROR",
     });
   }
 };
@@ -895,7 +1539,19 @@ export const refreshToken = async (req, res) => {
     }
 
     const usuario = await Usuario.findById(decoded.id).select("-password");
-    if (!usuario || !usuario.activo) {
+    if (
+      !usuario ||
+      !usuario.activo ||
+      usuario.eliminado ||
+      usuario.estado === "bloqueado" ||
+      usuario.estado === "rechazado"
+    ) {
+      res.clearCookie("refresh_token", {
+        httpOnly: true,
+        secure: isProduction,
+        sameSite: isProduction ? "none" : "lax",
+        path: "/api/auth",
+      });
       return res.status(401).json({
         success: false,
         message: "Usuario no válido.",
@@ -921,7 +1577,7 @@ export const refreshToken = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Error al renovar token.",
-      error: isProduction ? "SERVER_ERROR" : error.message,
+      error: "SERVER_ERROR",
     });
   }
 };
@@ -938,10 +1594,10 @@ export const cambiarPassword = async (req, res) => {
       });
     }
 
-    if (passwordNuevo.length < 6) {
+    if (passwordNuevo.length < 8 || passwordNuevo.length > 128) {
       return res.status(400).json({
         success: false,
-        message: "La nueva contraseña debe tener al menos 6 caracteres.",
+        message: "La nueva contraseña debe tener entre 8 y 128 caracteres.",
         error: "PASSWORD_TOO_SHORT",
       });
     }
@@ -994,7 +1650,7 @@ export const cambiarPassword = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Error al cambiar contraseña.",
-      error: isProduction ? "SERVER_ERROR" : error.message,
+      error: "SERVER_ERROR",
     });
   }
 };
@@ -1009,6 +1665,7 @@ export default {
   loginCiudadano,
   loginCandidato,
   googleCallback,
+  googleRegister,
   logout,
   verifyToken,
   refreshToken,

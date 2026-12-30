@@ -1,39 +1,30 @@
-import React from "react";
+﻿import React from "react";
 import {
   Mail,
   Star,
   Bookmark,
-  CreditCard, // Para cédula
+  CreditCard, // Para cÃ©dula
   Calendar, // Para fecha de nacimiento
   User, //  Para rol
   CheckCircle, // Para estado activo
   XCircle, // Para estado inactivo
   Cake, // Para edad
-  Phone, // Para teléfono
+  Phone, // Para telÃ©fono
 } from "lucide-react";
 import Card from "@/components/common/Card";
 import Avatar from "@/components/common/Avatar";
+import { getInitials } from "@/utils/initials";
 
 const DetallesUsuarios = ({ usuario }) => {
   if (!usuario) {
     return (
       <div className="w-full h-full flex items-center justify-center">
         <p className="text-gray-500 text-lg">
-          No hay información de usuario disponible
+          No hay informaciÃ³n de usuario disponible
         </p>
       </div>
     );
   }
-  // Función para obtener iniciales
-  const getInitials = (nombre) => {
-    if (!nombre) return "?";
-    const palabras = nombre.trim().split(" ");
-    if (palabras.length === 1) {
-      return palabras[0].charAt(0).toUpperCase();
-    }
-    return (palabras[0].charAt(0) + palabras[1].charAt(0)).toUpperCase();
-  };
-
   return (
     <Card noHover className="!border-0 !p-2 !shadow-none !overflow-hidden">
       {/* Imagen de perfil */}
@@ -45,18 +36,24 @@ const DetallesUsuarios = ({ usuario }) => {
             className="w-full h-full object-cover opacity-90 rounded-t-2xl"
           />
         ) : (
-          <div className="w-full h-full flex items-center justify-center text-white text-6xl font-bold">
+          <div
+            className="w-full h-full flex items-center justify-center 
+                bg-gray-100 dark:bg-gray-800 
+                text-gray-900 dark:text-white 
+                text-6xl font-bold"
+          >
             {getInitials(usuario.nombre)}
           </div>
         )}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent rounded-t-1xl"></div>
+        {/* <div className="absolute inset-0  bg-white dark:bg-black/60 via-transparent to-transparent rounded-t-1xl"></div> */}
+        {/* <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent rounded-t-2xl pointer-events-none"></div> */}
       </div>
 
       {/* Contenido */}
       <div className="relative px-5 pb-2 -mt-10">
-        {/* Nombre y verificación */}
+        {/* Nombre y verificaciÃ³n */}
         <div className="flex items-center gap-2 mb-2">
-          <h2 className="text-base sm:text-xl md:text-2xl font-bold text-white drop-shadow-lg break-words">
+          <h2 className="text-base sm:text-xl md:text-2xl font-bold text-blue-900 dark:text-white drop-shadow-lg break-words">
             {usuario.nombre}
           </h2>
           {usuario.verificado && (
@@ -79,7 +76,7 @@ const DetallesUsuarios = ({ usuario }) => {
           )}
         </div>
 
-        {/* Descripción */}
+        {/* DescripciÃ³n */}
         {usuario.descripcion && (
           <p className="text-gray-700 text-sm leading-relaxed mb-4 line-clamp-2">
             {usuario.descripcion}
@@ -127,8 +124,8 @@ const DetallesUsuarios = ({ usuario }) => {
           </div>
         )}
 
-        {/* ✅ INFORMACIÓN ADICIONAL CON ICONOS */}
-        <div className="space-y-2 mb-0 bg-blue-100/80 p-3 rounded-xl dark:bg-blue-900/40">
+        {/* âœ… INFORMACIÃ“N ADICIONAL CON ICONOS */}
+        <div className="space-y-2 mb-0 bg-white p-3 rounded-xl dark:bg-blue-900/5">
           {/* Estado */}
           <div className="flex items-center gap-3">
             {usuario.activo ? (
@@ -160,7 +157,7 @@ const DetallesUsuarios = ({ usuario }) => {
               {usuario.rol || "-"}
             </span>
           </div>
-          {/** País */}
+          {/** PaÃ­s */}
           {(usuario.pais || usuario.nacionalidad) && (
             <div className="flex items-center gap-3">
               <Bookmark className="w-4 h-4 text-gray-500 dark:text-white flex-shrink-0" />
@@ -186,12 +183,12 @@ const DetallesUsuarios = ({ usuario }) => {
             </div>
           )}
 
-          {/* Cédula */}
+          {/* CÃ©dula */}
           {usuario.cedula && (
             <div className="flex items-center gap-3">
               <CreditCard className="w-4 h-4 text-gray-500 dark:text-white flex-shrink-0" />
               <span className="text-xs sm:text-sm font-bold text-gray-600 dark:text-gray-100 min-w-[80px]">
-                Cédula:
+                Cedúla:
               </span>
               <span className="text-xs sm:text-sm text-gray-800 font-medium dark:text-white font-mono flex-1 text-right">
                 {usuario.cedula}
@@ -233,7 +230,7 @@ const DetallesUsuarios = ({ usuario }) => {
                 Fecha Nacimiento:
               </span>
               <span className="text-xs sm:text-sm text-gray-800 font-medium dark:text-white flex-1 text-right">
-                {new Date(usuario.fechaNacimiento).toLocaleDateString("es-DO", {
+                {new Date(usuario.fechaNacimiento).toLocaleDateString("es-CO", {
                   year: "numeric",
                   month: "long",
                   day: "numeric",

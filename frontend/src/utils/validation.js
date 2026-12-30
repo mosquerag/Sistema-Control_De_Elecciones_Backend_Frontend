@@ -6,9 +6,11 @@ export const validateEmail = (email) => {
 /**
  * Cédula dominicana: exactamente 11 dígitos numéricos
  */
+export const normalizarCedula = (cedula) =>
+  String(cedula || "").replace(/\D/g, "");
+
 export const validateCedula = (cedula) => {
-  if (!cedula) return false;
-  return /^\d{11}$/.test(String(cedula).trim());
+  return /^\d{11}$/.test(normalizarCedula(cedula));
 };
 
 export const validatePassword = (password) => {

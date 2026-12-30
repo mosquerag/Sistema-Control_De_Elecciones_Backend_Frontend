@@ -5,7 +5,6 @@ import FilterBar from "@/components/common/FilterBar";
 import StatusBadge from "@/components/common/StatusBadge";
 import EmptyState from "@/components/common/EmptyState";
 import { formatDate } from "@/utils/formatDate";
-
 export default function EleccionList({
   elecciones,
   onEdit,
@@ -57,8 +56,8 @@ export default function EleccionList({
         showSearch
         searchTerm={searchTerm}
         onSearchChange={setSearch}
-        searchPlaceholder="Buscar por título o tipo..."
-        searchLabel="Buscar elección"
+        searchPlaceholder={"Buscar por título o tipo..."}
+        searchLabel={"Buscar"}
         showFirstSelect
         firstSelectValue={filterEstado}
         onFirstSelectChange={setFilter}
@@ -80,8 +79,8 @@ export default function EleccionList({
 
       {filtradas.length === 0 ? (
         <EmptyState
-          title="Sin resultados"
-          description="Intenta con otros criterios de búsqueda"
+        title={"Sin resultados"}
+        description={"Intenta con otros criterios de búsqueda"}
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -104,6 +103,10 @@ export default function EleccionList({
 
                 {/* Info */}
                 <div className="space-y-1 text-sm text-gray-500 dark:text-gray-400 mb-4">
+                  <p>
+                    <span className="font-medium">País:</span>{" "}
+                    {eleccion.pais || eleccion.paisPrincipal || "-"}
+                  </p>
                   <p>
                     <span className="font-medium">Tipo:</span>{" "}
                     {getTipoNombre(eleccion)}

@@ -5,6 +5,7 @@ import Button from "@/components/common/Button";
 import Input from "@/components/common/Input";
 import Label from "@/components/common/Label";
 import ImageUpload from "@/components/common/ImageUpload";
+import { ArrowLeft } from "lucide-react";
 
 const RegisterAdministrador = ({
   userType,
@@ -125,7 +126,8 @@ const RegisterAdministrador = ({
           onClick={() => navigate(-1)}
           className="mb-4 text-gray-600 hover:text-gray-800 dark:text-white transition"
         >
-          ← Volver
+          <ArrowLeft className="w-4 h-4" />
+          Volver
         </button>
       )}
 

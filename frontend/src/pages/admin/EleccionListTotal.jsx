@@ -4,9 +4,9 @@ import { getResultadosEleccion } from "@/api/estadisticas";
 import { mostrarAlerta } from "@/utils/alertas";
 import Loader from "@/components/common/Loader";
 import Card from "@/components/common/Card";
-import { Trophy, TrendingUp, Users, ArrowLeft, Search } from "lucide-react";
+import { Trophy, TrendingUp, Users, ArrowLeft, Vote } from "lucide-react";
 import { Sidebar } from "@/components/common/Sidebar";
-import { Home as HomeIcon, Vote, BarChart3 } from "lucide-react";
+import { sidebarMenuItems } from "@/config/adminMenu.jsx";
 import { TopBar } from "@/components/common/TopBar";
 import { useAuth } from "@/hooks/useAuth";
 import { useNavigate } from "react-router-dom";
@@ -84,10 +84,6 @@ const EleccionListTotal = () => {
     }
   };
 
-  const handleChangeEleccion = (e) => {
-    setEleccionSeleccionada(e.target.value);
-  };
-
   // ACTUALIZADO: Filtrar elecciones según selección Y búsqueda
   const eleccionesMostradas = todasLasElecciones.filter((eleccion) => {
     // Filtro por selección de dropdown
@@ -152,12 +148,12 @@ const EleccionListTotal = () => {
         <div className="p-2 md:p-4">
           <div className="grid grid-cols-1 md:grid-cols-[1fr,auto] items-start md:items-center gap-4 mb-6">
             <h1 className="text-3xl md:text-4xl font-bold text-gray-800">
-              Estadísticas y Resultados4345435
+              Estadísticas y Resultados
             </h1>
             <Button
-              variant="secondary"
+              variant="ghost"
               onClick={() => navigate("/admin/dashboard")}
-              className="flex items-center gap-2 text-gray-600 hover:text-gray-100 transition-colors justify-self-start md:justify-self-end"
+              className="flex items-center gap-2 px-0 text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white justify-self-start md:justify-self-end"
             >
               <ArrowLeft className="w-5 h-5" />
               <span className="font-medium">Volver</span>
@@ -180,7 +176,7 @@ const EleccionListTotal = () => {
                 { value: "todas", label: "🌟 Ver todas las elecciones" },
                 ...elecciones.map((eleccion) => ({
                   value: eleccion._id,
-                  label: eleccion.nombre || eleccion.titulo,
+                  label: `${eleccion.nombre || eleccion.titulo}${eleccion.pais || eleccion.paisPrincipal ? ` — ${eleccion.pais || eleccion.paisPrincipal}` : ""}`,
                 })),
               ]}
               firstSelectLabel="Seleccionar Elección"

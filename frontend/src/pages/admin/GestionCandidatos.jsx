@@ -19,7 +19,6 @@ import {
   manejarErrorApi,
   toastExito,
 } from "@/utils/alertas";
-
 const GestionCandidatos = () => {
   const [candidatos, setCandidatos] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -60,11 +59,12 @@ const GestionCandidatos = () => {
           "Actualizado exitosamente",
         );
       } else {
-        await registerCandidatoByAdmin(formData);
+        const response = await registerCandidatoByAdmin(formData);
         mostrarAlerta(
           "success",
           "Candidato registrado",
-          "Registrado exitosamente. Al iniciar sesión deberá completar su perfil.",
+          response?.message ||
+            "Registrado exitosamente. Al iniciar sesión deberá completar su perfil.",
         );
       }
       setModalOpen(false);
@@ -102,8 +102,8 @@ const GestionCandidatos = () => {
 
       <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-6 mt-2">
         <PageHeader
-          title="Gestión de Candidatos"
-          description="Gestiona los candidatos disponibles en el sistema"
+          title={"Gestionar Candidatos"}
+          description={"Gestionar Candidatos"}
         />
         <Button
           onClick={handleCreate}
@@ -111,7 +111,7 @@ const GestionCandidatos = () => {
           className="flex items-center gap-2 flex-shrink-0"
         >
           <Plus className="w-5 h-5" />
-          Nuevo Candidato
+          {"Nuevo"}
         </Button>
       </div>
 
@@ -139,6 +139,7 @@ const GestionCandidatos = () => {
         }}
       >
         <CandidatoForm
+          key={candidatoEditar?._id || "nuevo"}
           candidato={candidatoEditar}
           onSubmit={handleSubmit}
           onCancel={() => {
