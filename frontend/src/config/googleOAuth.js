@@ -2,7 +2,7 @@ import API from "@/api/axios";
 import { mostrarAlerta } from "@/utils/alertas";
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID;
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:4000";
+const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
 
 export const isGoogleOAuthConfigured = () => {
   return !!GOOGLE_CLIENT_ID && GOOGLE_CLIENT_ID !== "undefined";

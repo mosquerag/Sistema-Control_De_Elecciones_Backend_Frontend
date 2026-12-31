@@ -269,6 +269,22 @@ const usuarioSchema = new mongoose.Schema(
       default: 0,
       min: [0, "Los votos no pueden ser negativos"],
     },
+    // ── Verificación de correo (Google / registro) ──────────────
+    emailVerificado: {
+      type: Boolean,
+      default: false,
+    },
+
+    emailVerifyTokenHash: {
+      type: String,
+      default: null,
+    },
+
+    emailVerifyTokenExpires: {
+      type: Date,
+      default: null,
+    },
+
     // ── Reset de contraseña ──────────────────────────────────
     passwordResetBlockedUntil: {
       type: Date,
@@ -278,6 +294,26 @@ const usuarioSchema = new mongoose.Schema(
     passwordResetTokenAt: {
       type: Date,
       default: null,
+    },
+
+    passwordResetCodeHash: {
+      type: String,
+      default: null,
+    },
+
+    passwordResetCodeExpires: {
+      type: Date,
+      default: null,
+    },
+
+    passwordResetCodeAttempts: {
+      type: Number,
+      default: 0,
+    },
+
+    passwordResetCodeVerified: {
+      type: Boolean,
+      default: false,
     },
   },
   {

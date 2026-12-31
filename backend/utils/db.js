@@ -5,6 +5,7 @@ import mongoose from 'mongoose';
 // ═══════════════════════════════════════════════════════════════════════
 
 mongoose.set('strictQuery', false);
+mongoose.set('bufferCommands', false);
 
 if (process.env.MONGOOSE_DEBUG === 'true' && process.env.NODE_ENV === 'development') {
   mongoose.set('debug', true);
@@ -33,7 +34,8 @@ const options = {
 const connectDB = async () => {
   try {
     if (!process.env.MONGO) {
-      throw new Error('❌ Variable MONGO no está definida en .env');
+      console.warn('⚠️ Variable MONGO no está definida — continuando sin conexión a MongoDB (algunas funciones no estarán disponibles).');
+      return false;
     }
 
     console.log('🔄 Conectando a MongoDB...');
@@ -50,30 +52,10 @@ const connectDB = async () => {
       console.log(`📦 Versión de Mongoose: ${mongoose.version}`);
     }
 
+    return true;
   } catch (error) {
-    console.error('❌ Error al conectar a MongoDB:', error.message);
-    
-    if (process.env.NODE_ENV === 'development') {
-      console.error('Detalles del error:', error);
-    }
-
-    if (error.message.includes('ECONNREFUSED')) {
-      console.error('\n💡 Sugerencias:');
-      console.error('   1. Verifica que MongoDB esté corriendo');
-      console.error('   2. Verifica la URL de conexión en .env');
-      console.error('   3. Si usas MongoDB Atlas, verifica la whitelist de IPs\n');
-    } else if (error.message.includes('authentication failed')) {
-      console.error('\n💡 Sugerencias:');
-      console.error('   1. Verifica el usuario y contraseña en la URL de MongoDB');
-      console.error('   2. Verifica que el usuario tenga permisos en la base de datos\n');
-    } else if (error.message.includes('MONGO no está definida')) {
-      console.error('\n💡 Sugerencias:');
-      console.error('   1. Crea un archivo .env en la raíz del backend');
-      console.error('   2. Agrega la variable: MONGO=mongodb://localhost:27017/nombre_bd');
-      console.error('   3. Puedes usar .env.example como referencia\n');
-    }
-
-    process.exit(1);
+    console.warn('⚠️ MongoDB not connected — some features may not work:', error.message);
+    return false;
   }
 };
 
@@ -92,10 +74,10 @@ mongoose.connection.on('error', (err) => {
 mongoose.connection.on('disconnected', () => {
   console.log('🟡 Mongoose: Desconectado de MongoDB');
   
-  if (process.env.NODE_ENV === 'production') {
+  if (process.env.NODE_ENV === 'production' && process.env.MONGO) {
     console.log('🔄 Intentando reconectar...');
     setTimeout(() => {
-      mongoose.connect(process.env.MONGO, options);
+      mongoose.connect(process.env.MONGO, options).catch(() => {});
     }, 5000);
   }
 });

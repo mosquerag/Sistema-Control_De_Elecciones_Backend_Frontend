@@ -1,66 +1,19 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import Button from "./common/Button";
 import Card from "./common/Card";
 import Loader from "./common/Loader";
 import EmptyState from "./common/EmptyState";
 import Avatar from "./common/Avatar";
-import { User, MapPin, Globe } from "lucide-react";
+import { User, MapPin } from "lucide-react";
 import { getPublicCandidatos } from "@/api/candidatos";
 import { useAuth } from "@/hooks/useAuth";
-
-const DEFAULT_COUNTRY = "Colombia";
-const BASE_COUNTRIES = ["Colombia", "Estados Unidos", "Francia"];
-
-const TIMEZONE_COUNTRY_MAP = {
-  "America/Bogota": "Colombia",
-  "America/New_York": "Estados Unidos",
-  "America/Chicago": "Estados Unidos",
-  "America/Denver": "Estados Unidos",
-  "America/Los_Angeles": "Estados Unidos",
-  "America/Detroit": "Estados Unidos",
-  "America/Phoenix": "Estados Unidos",
-  "America/Anchorage": "Estados Unidos",
-  "Pacific/Honolulu": "Estados Unidos",
-  "Europe/Paris": "Francia",
-  "America/Mexico_City": "México",
-  "America/Monterrey": "México",
-  "America/Merida": "México",
-  "America/Cancun": "México",
-  "America/Chihuahua": "México",
-  "America/Hermosillo": "México",
-  "America/Mazatlan": "México",
-  "America/Tijuana": "México",
-  "America/Lima": "Perú",
-  "America/Santiago": "Chile",
-  "America/Guayaquil": "Ecuador",
-  "America/Caracas": "Venezuela",
-  "America/Montevideo": "Uruguay",
-  "America/Panama": "Panamá",
-  "America/Costa_Rica": "Costa Rica",
-  "America/Guatemala": "Guatemala",
-  "America/La_Paz": "Bolivia",
-  "America/Asuncion": "Paraguay",
-  "America/Santo_Domingo": "República Dominicana",
-  "Europe/Madrid": "España",
-};
-
-const normalizeCountryKey = (value) =>
-  String(value || "")
-    .trim()
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
-
-const detectCountryByTimeZone = () => {
-  try {
-    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
-    if (TIMEZONE_COUNTRY_MAP[timeZone]) return TIMEZONE_COUNTRY_MAP[timeZone];
-    if (timeZone.startsWith("America/Argentina/")) return "Argentina";
-  } catch {
-    // Si el navegador no expone zona horaria, se usa el país por defecto.
-  }
-  return DEFAULT_COUNTRY;
-};
+import {
+  countriesMatch,
+  detectCountryLocally,
+  detectVisitorCountry,
+  getBrowserTimeZone,
+  resolveCountryInfo,
+} from "@/utils/countryDetector";
 
 const getStoredUserCountry = () => {
   try {
@@ -75,63 +28,28 @@ const getStoredUserCountry = () => {
   }
 };
 
-const resolveInitialCountry = (user) => {
-  const sessionCountry =
-    typeof user?.pais === "string" && user.pais.trim() ? user.pais.trim() : null;
-  return sessionCountry || getStoredUserCountry() || detectCountryByTimeZone();
-};
-
-const buildCountryOptions = (paisesDisponibles, selectedCountry) => {
-  const vistos = new Set();
-  const opciones = [];
-  const agregar = (valor) => {
-    if (typeof valor !== "string") return;
-    const limpio = valor.trim();
-    const clave = normalizeCountryKey(limpio);
-    if (!clave || vistos.has(clave)) return;
-    vistos.add(clave);
-    opciones.push(limpio);
-  };
-
-  [...paisesDisponibles, ...BASE_COUNTRIES, selectedCountry].forEach(agregar);
-  return opciones.sort((a, b) =>
-    a.localeCompare(b, "es", { sensitivity: "base" }),
-  );
-};
-
 function ConoceCandidatos() {
   const { user } = useAuth();
-  const [selectedCountry, setSelectedCountry] = useState(() =>
-    resolveInitialCountry(user),
-  );
+  const [detectedCountry, setDetectedCountry] = useState(() => {
+    const stored = user?.pais?.trim() || getStoredUserCountry();
+    if (stored) {
+      const info = resolveCountryInfo(stored);
+      return info?.nameEs || stored;
+    }
+    return detectCountryLocally().country;
+  });
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isAnimating, setIsAnimating] = useState(false);
   const [candidates, setCandidates] = useState([]);
-  const [paisesDisponibles, setPaisesDisponibles] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
-  const manualSelectionRef = useRef(false);
 
-  // Si la sesión termina de validarse después del primer render y el visitante
-  // no ha elegido país manualmente, se respeta el país de su cuenta.
-  useEffect(() => {
-    const userCountry =
-      typeof user?.pais === "string" ? user.pais.trim() : "";
-    if (userCountry && !manualSelectionRef.current) {
-      setSelectedCountry((prev) =>
-        normalizeCountryKey(prev) === normalizeCountryKey(userCountry)
-          ? prev
-          : userCountry,
-      );
-    }
-  }, [user?.pais]);
-
+  // Detectar automáticamente el país del visitante (cualquier país del mundo)
   useEffect(() => {
     let cancelled = false;
 
     const cargarCandidatos = async () => {
-      // Limpia la lista anterior antes de consultar el nuevo país
       setCandidates([]);
       setCurrentIndex(0);
       setIsAnimating(false);
@@ -139,23 +57,31 @@ function ConoceCandidatos() {
       setLoading(true);
 
       try {
-        const response = await getPublicCandidatos(selectedCountry);
+        const userCountry =
+          (typeof user?.pais === "string" && user.pais.trim()) ||
+          getStoredUserCountry() ||
+          null;
+
+        const targetCountry = userCountry
+          ? resolveCountryInfo(userCountry)?.nameEs || userCountry
+          : (await detectVisitorCountry()).country;
+
+        if (cancelled) return;
+        setDetectedCountry(targetCountry);
+
+        const tz = getBrowserTimeZone();
+        const response = await getPublicCandidatos(targetCountry, tz);
         if (cancelled) return;
 
         const payload = response.data || {};
-        const lista = Array.isArray(payload.data) ? payload.data : [];
-        const paises = Array.isArray(payload.paisesDisponibles)
-          ? payload.paisesDisponibles
-          : [];
-        const claveSeleccionada = normalizeCountryKey(selectedCountry);
+        const finalCountry = payload.paisAplicado || targetCountry;
+        setDetectedCountry(finalCountry);
 
-        // Salvaguarda adicional: jamás mostrar candidatos de otro país
+        const lista = Array.isArray(payload.data) ? payload.data : [];
+
+        // Garantiza coincidencia exacta por país/ISO (soporta español e inglés)
         const formateados = lista
-          .filter(
-            (c) =>
-              normalizeCountryKey(c.pais || selectedCountry) ===
-              claveSeleccionada,
-          )
+          .filter((c) => countriesMatch(c.pais || finalCountry, finalCountry))
           .map((c) => {
             const propuestas =
               typeof c.propuestas === "string"
@@ -170,7 +96,7 @@ function ConoceCandidatos() {
               name: c.nombre,
               party: c.partido || "Independiente",
               position: c.idEleccion?.titulo || "Candidato",
-              country: c.pais || selectedCountry,
+              country: resolveCountryInfo(c.pais || finalCountry)?.nameEs || c.pais || finalCountry,
               photo: c.fotoPerfil || null,
               proposals:
                 propuestas.length > 0
@@ -180,7 +106,6 @@ function ConoceCandidatos() {
           });
 
         setCandidates(formateados);
-        setPaisesDisponibles(paises);
       } catch {
         if (cancelled) return;
         setError("No se pudieron cargar los candidatos");
@@ -194,7 +119,7 @@ function ConoceCandidatos() {
     return () => {
       cancelled = true;
     };
-  }, [selectedCountry, reloadKey]);
+  }, [user?.pais, reloadKey]);
 
   useEffect(() => {
     if (candidates.length === 0) return;
@@ -208,11 +133,6 @@ function ConoceCandidatos() {
     return () => clearInterval(interval);
   }, [candidates.length]);
 
-  const handleCountryChange = (e) => {
-    manualSelectionRef.current = true;
-    setSelectedCountry(e.target.value);
-  };
-
   const goTo = (fn) => {
     setIsAnimating(true);
     setTimeout(() => {
@@ -221,10 +141,6 @@ function ConoceCandidatos() {
     }, 300);
   };
 
-  const countryOptions = buildCountryOptions(
-    paisesDisponibles,
-    selectedCountry,
-  );
   const current = candidates[currentIndex] || candidates[0];
 
   const MAX_DOTS = 5;
@@ -240,46 +156,23 @@ function ConoceCandidatos() {
 
   return (
     <div id="conoce-candidatos" className="w-full flex flex-col">
-      {/* Header — siempre visible para poder cambiar de país en cualquier estado */}
+      {/* Header limpio sin selector manual — país detectado automáticamente */}
       <div className="bg-gradient-to-br bg-blue-950 dark:bg-slate-800 text-center py-10 px-4">
         <h1 className="text-4xl md:text-5xl font-bold text-white tracking-tight mb-2">
           Conoce a los Candidatos
         </h1>
         <p className="text-gray-100 dark:text-blue-400 text-sm uppercase tracking-widest font-medium">
           {loading
-            ? `Consultando candidatos en ${selectedCountry}`
+            ? `Detectando candidatos en ${detectedCountry}...`
             : `${candidates.length} ${
                 candidates.length === 1
                   ? "candidato registrado"
                   : "candidatos registrados"
-              } en ${selectedCountry}`}
+              } en ${detectedCountry}`}
         </p>
-
-        {/* Selector discreto de país (sin opción "Todos") */}
-        <div className="mt-5 flex items-center justify-center gap-2">
-          <label
-            htmlFor="conoce-candidatos-pais"
-            className="text-xs text-gray-200 uppercase tracking-wider font-medium inline-flex items-center gap-1.5"
-          >
-            <Globe className="w-3.5 h-3.5" aria-hidden="true" />
-            País
-          </label>
-          <select
-            id="conoce-candidatos-pais"
-            value={selectedCountry}
-            onChange={handleCountryChange}
-            className="rounded-lg border border-blue-700 bg-blue-900 px-3 py-1.5 text-xs font-medium text-white shadow-sm cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-400"
-          >
-            {countryOptions.map((pais) => (
-              <option
-                key={pais}
-                value={pais}
-                className="bg-white text-slate-800"
-              >
-                {pais}
-              </option>
-            ))}
-          </select>
+        <div className="mt-3 inline-flex items-center gap-1.5 text-xs text-blue-200/90">
+          <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>Ubicación detectada: {detectedCountry}</span>
         </div>
       </div>
 
@@ -287,7 +180,7 @@ function ConoceCandidatos() {
         <section className="w-full flex items-center justify-center p-8 min-h-[480px]">
           <Loader
             size="lg"
-            mensaje={`Cargando candidatos de ${selectedCountry}...`}
+            mensaje={`Cargando candidatos de ${detectedCountry}...`}
           />
         </section>
       )}
@@ -320,8 +213,8 @@ function ConoceCandidatos() {
           <Card className="text-center p-8 max-w-md">
             <EmptyState
               icon={User}
-              title={`Sin candidatos en ${selectedCountry}`}
-              description={`${selectedCountry} aún no tiene candidatos aprobados para mostrar. Puedes elegir otro país en el selector.`}
+              title={`Sin candidatos en ${detectedCountry}`}
+              description={`Aún no hay candidatos aprobados registrados para ${detectedCountry}.`}
             />
           </Card>
         </section>
@@ -329,15 +222,12 @@ function ConoceCandidatos() {
 
       {!loading && !error && candidates.length > 0 && current && (
         <>
-          {/* Split layout: foto | info — contenedor externo NUNCA se anima */}
           <div className="relative min-h-[800px] md:min-h-[520px] bg-blue-950 dark:bg-slate-800">
-            {/* Contenido animado */}
             <div
               className={`absolute inset-0 flex flex-col md:flex-row transition-opacity duration-300 ease-out ${
                 isAnimating ? "opacity-0" : "opacity-100"
               }`}
             >
-              {/* ── Mitad izquierda: FOTO ── */}
               <div className="relative w-full md:w-1/2 h-[380px] md:h-auto overflow-hidden bg-blue-950 dark:bg-slate-800">
                 {current.photo ? (
                   <img
@@ -359,15 +249,11 @@ function ConoceCandidatos() {
                     />
                   </div>
                 )}
-                {/* gradiente derecha para fusionar con el lado info */}
                 <div className="absolute inset-0 bg-gradient-to-r from-transparent via-transparent to-blue-800/60 hidden md:block" />
-                {/* gradiente abajo para mobile */}
                 <div className="absolute inset-0 bg-gradient-to-t from-slate-800/80 via-transparent to-transparent md:hidden" />
               </div>
 
-              {/* ── Mitad derecha: INFO ── */}
               <div className="relative w-full md:w-1/2 bg-blue-950 dark:bg-slate-800 flex flex-col justify-center px-10 py-12 md:py-16">
-                {/* Badge partido */}
                 <div className="flex justify-center mb-4">
                   <span className="inline-block px-4 py-1.5 rounded-full text-xs font-semibold tracking-widest uppercase bg-blue-800 dark:bg-blue-900 text-white border border-blue-100 backdrop-blur-sm">
                     {current.party}
@@ -381,7 +267,6 @@ function ConoceCandidatos() {
                   Candidato a {current.position}
                 </p>
 
-                {/* País del candidato */}
                 <div className="flex items-start gap-3 mb-7">
                   <MapPin
                     className="text-blue-400 mt-0.5 shrink-0"
@@ -393,7 +278,6 @@ function ConoceCandidatos() {
                   </p>
                 </div>
 
-                {/* Propuestas */}
                 <div className="mb-8">
                   <p className="text-gray-100 dark:text-blue-400 text-xs uppercase tracking-widest font-semibold mb-3">
                     Propuestas Principales
@@ -414,8 +298,7 @@ function ConoceCandidatos() {
             </div>
           </div>
 
-          {/* Dots + contador */}
-          <div className="bg-blue-950 dark:bg-slate-800 flex flex-col items-center gap-2 py-6 ">
+          <div className="bg-blue-950 dark:bg-slate-800 flex flex-col items-center gap-2 py-6">
             <div className="flex items-center gap-1.5">
               {dotStart > 0 && (
                 <span className="w-1.5 h-1.5 rounded-full bg-white/20" />

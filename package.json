@@ -1,0 +1,21 @@
+{
+  "name": "votesecure-sistema-votaciones",
+  "private": true,
+  "version": "3.1.0",
+  "type": "module",
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "build": "npm run build --workspace=frontend",
+    "dev": "npm run build && PORT=3000 node backend/index.js",
+    "start": "node backend/index.js",
+    "lint": "npm run lint --workspace=frontend",
+    "test": "npm test --workspace=backend"
+  },
+  "engines": {
+    "node": ">=18.0.0",
+    "npm": ">=9.0.0"
+  }
+}

@@ -18,7 +18,18 @@ import {
   refreshToken as refreshTokenController,
   cambiarPassword,
 } from "../controllers/authController.js";
-import { verifyIdentity, resetPassword } from "../controllers/forgotPasswordController.js";
+import {
+  verifyIdentity,
+  resetPassword,
+  sendResetCode,
+  verifyResetCode,
+  resetPasswordWithCode,
+} from "../controllers/forgotPasswordController.js";
+import {
+  getGoogleOAuthStatus,
+  getGoogleOAuthUrl,
+  verifyGoogleEmailLink,
+} from "../controllers/googleOAuthPopupController.js";
 import { isGoogleOAuthConfigured } from "../config/googleOAuth.js";
 import {
   construirErrorOAuthRedirect,
@@ -59,7 +70,10 @@ router.post(
   registerCandidato,
 );
 
-// ── RECUPERACIÓN DE CONTRASEÑA (una sola definición, con rate limit) ──
+// ── RECUPERACIÓN DE CONTRASEÑA (código de 6 dígitos por correo + legacy) ──
+router.post("/forgot-password/send-code", passwordResetLimiter, sendResetCode);
+router.post("/forgot-password/verify-code", passwordResetLimiter, verifyResetCode);
+router.post("/forgot-password/reset", passwordResetLimiter, resetPasswordWithCode);
 router.post("/verify-identity", passwordResetLimiter, verifyIdentity);
 router.post("/reset-password", passwordResetLimiter, resetPassword);
 
@@ -101,7 +115,11 @@ router.post(
   loginCandidato,
 );
 
-// ── GOOGLE OAUTH ──────────────────────────────────────────────────────
+// ── GOOGLE OAUTH (Popup iframe-safe + verificación por correo) ────────
+router.get("/google/status", getGoogleOAuthStatus);
+router.get("/google/url", getGoogleOAuthUrl);
+router.get("/verify-google-email", verifyGoogleEmailLink);
+
 router.get("/google", (req, res, next) => {
   if (!isGoogleOAuthConfigured()) {
     return construirErrorOAuthRedirect(
