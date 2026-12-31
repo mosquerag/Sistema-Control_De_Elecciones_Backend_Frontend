@@ -98,34 +98,69 @@ app.use(
 // CORS — Lista blanca de orígenes permitidos
 // ═══════════════════════════════════════════════════════════════════════
 
-const allowedOrigins = [
-  ...(process.env.CORS || "").split(","),
-  ...(process.env.ALLOWED_ORIGINS || "").split(","),
-  process.env.FRONTEND_URL,
-  `http://localhost:${PORT}`,
-  "http://localhost:3000",
-  ...(isProduction
-    ? []
-    : ["http://localhost:5173", "http://localhost:5174"]),
-]
-  .map((origen) => origen?.trim().replace(/\/$/, ""))
-  .filter(Boolean);
+const normalizeOrigin = (value) => {
+  try {
+    return new URL(String(value || "").trim()).origin;
+  } catch {
+    return String(value || "").trim().replace(/\/+$/, "");
+  }
+};
+
+const allowedOrigins = Array.from(
+  new Set(
+    [
+      ...(process.env.CORS || "").split(","),
+      ...(process.env.ALLOWED_ORIGINS || "").split(","),
+      process.env.APP_URL,
+      process.env.FRONTEND_URL,
+      `http://localhost:${PORT}`,
+      "http://localhost:3000",
+      ...(isProduction
+        ? []
+        : ["http://localhost:5173", "http://localhost:5174"]),
+    ]
+      .filter((origen) => origen && String(origen).trim())
+      .map(normalizeOrigin),
+  ),
+);
 
 app.use(
-  cors({
-    origin(origin, callback) {
-      // Peticiones same-origin, herramientas CLI o navegación directa no envían Origin
-      if (!origin) return callback(null, true);
-      if (allowedOrigins.includes(origin)) return callback(null, true);
-      if (/^https?:\/\/localhost:\d+$/.test(origin)) return callback(null, true);
-      if (/^https:\/\/[a-z0-9-]+\.run\.app$/i.test(origin)) {
-        return callback(null, true);
+  cors((req, callback) => {
+    const rawOrigin = req.headers.origin;
+    const baseOptions = {
+      credentials: true,
+      methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+      allowedHeaders: ["Content-Type", "Authorization"],
+    };
+
+    // Peticiones same-origin sin Origin, herramientas CLI o navegación directa
+    if (!rawOrigin) return callback(null, { ...baseOptions, origin: true });
+
+    const normalizedOrigin = normalizeOrigin(rawOrigin);
+    if (allowedOrigins.includes(normalizedOrigin)) {
+      return callback(null, { ...baseOptions, origin: true });
+    }
+
+    // Permitir peticiones del mismo host (incluye subdominios *.us-west2.run.app y dominios propios)
+    try {
+      const originHost = new URL(normalizedOrigin).host.toLowerCase();
+      const forwardedHost = String(req.headers["x-forwarded-host"] || "")
+        .split(",")[0]
+        .trim()
+        .toLowerCase();
+      const requestHost = String(req.headers.host || "").trim().toLowerCase();
+      if (originHost && (originHost === forwardedHost || originHost === requestHost)) {
+        return callback(null, { ...baseOptions, origin: true });
       }
-      callback(new Error("No permitido por CORS"));
-    },
-    credentials: true,
-    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization"],
+    } catch {
+      // Origen malformado — se rechaza abajo
+    }
+
+    if (!isProduction && /^https?:\/\/localhost:\d+$/i.test(normalizedOrigin)) {
+      return callback(null, { ...baseOptions, origin: true });
+    }
+
+    return callback(new Error("No permitido por CORS"));
   }),
 );
 
